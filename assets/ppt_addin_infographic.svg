@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%" style="background:#090d16;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <defs>
+    <radialGradient id="ppt-glow-orange" cx="15%" cy="25%" r="40%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ppt-glow-purple" cx="50%" cy="30%" r="50%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ppt-glow-blue" cx="85%" cy="30%" r="40%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="card-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141c2e" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#0e1422" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="subcard-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#19233a" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#101827" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <linearGradient id="border-orange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#ea580c" stop-opacity="0.3"/>
+    </linearGradient>
+    <linearGradient id="border-purple" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="border-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.3"/>
+    </linearGradient>
+    <linearGradient id="border-green" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.4"/>
+    </linearGradient>
+
+    <marker id="ppt-arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#fb923c"/>
+    </marker>
+    <marker id="ppt-arrow-purple" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#a855f7"/>
+    </marker>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="1200" height="675" fill="#090d16"/>
+  <rect width="1200" height="675" fill="url(#ppt-glow-orange)"/>
+  <rect width="1200" height="675" fill="url(#ppt-glow-purple)"/>
+  <rect width="1200" height="675" fill="url(#ppt-glow-blue)"/>
+
+  <!-- Grid Lines -->
+  <g stroke="#1f293d" stroke-width="0.5" opacity="0.4">
+    <line x1="0" y1="90" x2="1200" y2="90"/>
+    <line x1="0" y1="630" x2="1200" y2="630"/>
+    <line x1="265" y1="90" x2="265" y2="630" stroke-dasharray="4 4"/>
+    <line x1="720" y1="90" x2="720" y2="630" stroke-dasharray="4 4"/>
+    <line x1="970" y1="90" x2="970" y2="630" stroke-dasharray="4 4"/>
+  </g>
+
+  <!-- ==================== HEADER ==================== -->
+  <g transform="translate(40, 28)">
+    <rect x="0" y="0" width="195" height="22" rx="11" fill="#f97316" fill-opacity="0.15" stroke="#f97316" stroke-width="0.8"/>
+    <text x="97" y="15" fill="#fb923c" font-size="10.5" font-weight="700" letter-spacing="1.2" text-anchor="middle">REPORTING WORKFLOW UTILITY</text>
+    
+    <text x="0" y="46" fill="#ffffff" font-size="22" font-weight="800" letter-spacing="-0.5">
+      PPT Workflow Add-in <tspan fill="#94a3b8" font-size="16" font-weight="500">(Slide Normalization &amp; Review Sharing)</tspan>
+    </text>
+    <text x="750" y="38" fill="#64748b" font-size="12" font-weight="500" text-anchor="end">
+      Reduce Slide Cleanup Effort, One-Click Styling &amp; Direct Outlook Sharing
+    </text>
+  </g>
+
+  <!-- ==================== STAGE 1: INPUT SLIDES ==================== -->
+  <g transform="translate(40, 105)">
+    <rect width="210" height="515" rx="14" fill="url(#card-grad)" stroke="url(#border-orange)" stroke-width="1.2"/>
+    
+    <rect x="14" y="14" width="70" height="18" rx="9" fill="#f97316" fill-opacity="0.2"/>
+    <text x="49" y="27" fill="#fb923c" font-size="9.5" font-weight="800" text-anchor="middle">STAGE 1</text>
+    <text x="14" y="52" fill="#f8fafc" font-size="15" font-weight="700">INPUT SLIDES</text>
+    <text x="14" y="68" fill="#64748b" font-size="10.5">Draft Presentations</text>
+
+    <!-- Item 1: Raw PPTX -->
+    <g transform="translate(14, 85)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#f97316" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#fb923c" font-size="11" font-weight="700" text-anchor="middle">📊</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Draft Slide Decks</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Multiple Author Files</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Working team slide inputs</text>
+    </g>
+
+    <!-- Item 2: Mixed Aspect Ratios -->
+    <g transform="translate(14, 163)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#ef4444" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#f87171" font-size="11" font-weight="700" text-anchor="middle">📐</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Mixed Slide Ratios</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Legacy 4:3 &amp; 16:9 Mix</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Mismatched slide dimensions</text>
+    </g>
+
+    <!-- Item 3: Font Discrepancies -->
+    <g transform="translate(14, 241)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#8b5cf6" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#c084fc" font-size="11" font-weight="700" text-anchor="middle">Aa</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Diverse Font Styles</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Inconsistent Typography</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Non-standardized font sizes</text>
+    </g>
+
+    <!-- Item 4: Unaligned Tables -->
+    <g transform="translate(14, 319)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#3b82f6" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#60a5fa" font-size="11" font-weight="700" text-anchor="middle">📋</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Financial Tables</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Pasted Spreadsheet Data</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Unformatted margins and cells</text>
+    </g>
+
+    <!-- Bottom Status Note -->
+    <rect x="14" y="450" width="182" height="48" rx="7" fill="#431407" fill-opacity="0.5" stroke="#9a3412" stroke-width="0.8"/>
+    <text x="24" y="468" fill="#fb923c" font-size="10" font-weight="700">🔒 Safe Original Copies</text>
+    <text x="24" y="484" fill="#fed7aa" font-size="9">Preserves source decks safely</text>
+  </g>
+
+  <!-- Flow Connector 1 -> 2 -->
+  <path d="M 252 355 L 282 355" stroke="#f97316" stroke-width="2.5" marker-end="url(#ppt-arrow)"/>
+
+  <!-- ==================== STAGE 2: CORE COM & VBA ENGINE ==================== -->
+  <g transform="translate(285, 105)">
+    <rect width="430" height="515" rx="14" fill="url(#card-grad)" stroke="url(#border-purple)" stroke-width="1.4"/>
+    
+    <rect x="18" y="14" width="70" height="18" rx="9" fill="#8b5cf6" fill-opacity="0.2"/>
+    <text x="53" y="27" fill="#c084fc" font-size="9.5" font-weight="800" text-anchor="middle">STAGE 2</text>
+    <text x="18" y="52" fill="#f8fafc" font-size="15" font-weight="700">SLIDE FORMATTING &amp; SHARING ENGINE</text>
+    <text x="18" y="68" fill="#64748b" font-size="10.5">Custom RibbonX UI &amp; PowerPoint Office COM Automation</text>
+
+    <!-- Top RibbonX Bar -->
+    <g transform="translate(18, 85)">
+      <rect width="394" height="66" rx="9" fill="#1e1b4b" fill-opacity="0.6" stroke="#6366f1" stroke-width="1.2"/>
+      <text x="16" y="26" fill="#a5b4fc" font-size="12.5" font-weight="700">🎀 Native Fluent RibbonX Custom Tab</text>
+      <text x="16" y="44" fill="#cbd5e1" font-size="10.5">One-Click Formatting Buttons • Clean Toolbar Layout • No External Software</text>
+      <text x="16" y="57" fill="#818cf8" font-size="9.5">Integrated directly into the PowerPoint application ribbon for daily team use</text>
+    </g>
+
+    <!-- Dual Subsystem Cards -->
+    <g transform="translate(18, 163)">
+      <rect width="190" height="96" rx="9" fill="url(#subcard-grad)" stroke="#312e81" stroke-width="1"/>
+      <rect x="12" y="12" width="22" height="22" rx="4" fill="#8b5cf6" fill-opacity="0.2"/>
+      <text x="23" y="27" fill="#c084fc" font-size="12" font-weight="700" text-anchor="middle">✨</text>
+      <text x="42" y="24" fill="#f8fafc" font-size="12" font-weight="600">Font &amp; Layout Standardizer</text>
+      <text x="42" y="38" fill="#94a3b8" font-size="10">Batch Styling Actions</text>
+      <text x="12" y="58" fill="#cbd5e1" font-size="9.5">• Applies standard report font</text>
+      <text x="12" y="72" fill="#cbd5e1" font-size="9.5">• Aligns title lines &amp; margins</text>
+      <text x="12" y="86" fill="#a78bfa" font-size="9">Numbers slides by section</text>
+
+      <g transform="translate(204, 0)">
+        <rect width="190" height="96" rx="9" fill="url(#subcard-grad)" stroke="#1e3a8a" stroke-width="1"/>
+        <rect x="12" y="12" width="22" height="22" rx="4" fill="#3b82f6" fill-opacity="0.2"/>
+        <text x="23" y="27" fill="#60a5fa" font-size="12" font-weight="700" text-anchor="middle">🛡️</text>
+        <text x="42" y="24" fill="#f8fafc" font-size="12" font-weight="600">Labeling &amp; PDF Export</text>
+        <text x="42" y="38" fill="#94a3b8" font-size="10">Finishing Helpers</text>
+        <text x="12" y="58" fill="#cbd5e1" font-size="9.5">• Inserts confidentiality tags</text>
+        <text x="12" y="72" fill="#cbd5e1" font-size="9.5">• Cleans unnecessary marks</text>
+        <text x="12" y="86" fill="#93c5fd" font-size="9">Exports clean PDF for sharing</text>
+      </g>
+    </g>
+
+    <!-- Email Sharing Hub -->
+    <g transform="translate(18, 271)">
+      <rect width="394" height="60" rx="9" fill="url(#subcard-grad)" stroke="#374151" stroke-width="1"/>
+      <circle cx="26" cy="30" r="12" fill="#f97316" fill-opacity="0.15"/>
+      <text x="26" y="34" fill="#fb923c" font-size="11" font-weight="700" text-anchor="middle">✉️</text>
+      <text x="46" y="26" fill="#f8fafc" font-size="12" font-weight="600">Quick Outlook Email Sharing Bridge</text>
+      <text x="46" y="42" fill="#94a3b8" font-size="10">Sends active slides or deck directly to team members or reviewers via Outlook</text>
+      <text x="46" y="54" fill="#64748b" font-size="9">Reuses preset recipients and subject lines stored in slide notes conveniently</text>
+    </g>
+
+    <!-- Guardrails -->
+    <g transform="translate(18, 343)">
+      <rect width="394" height="88" rx="9" fill="url(#subcard-grad)" stroke="#4338ca" stroke-width="1"/>
+      <rect x="14" y="14" width="22" height="22" rx="4" fill="#6366f1" fill-opacity="0.2"/>
+      <text x="25" y="29" fill="#a5b4fc" font-size="12" font-weight="700" text-anchor="middle">🏢</text>
+      <text x="46" y="26" fill="#f8fafc" font-size="12" font-weight="600">Operational Safeguards &amp; Error Prevention</text>
+      <text x="46" y="42" fill="#94a3b8" font-size="10.5">• Prompts to save active document before generating distribution files</text>
+      <text x="46" y="58" fill="#94a3b8" font-size="10.5">• Checks email attachment file size limits to avoid transmission errors</text>
+      <text x="46" y="74" fill="#94a3b8" font-size="10.5">• Validates slide range inputs to prevent missing or invalid slide selections</text>
+    </g>
+
+    <!-- Bottom Engine Status -->
+    <rect x="18" y="445" width="394" height="53" rx="7" fill="#1e1b4b" fill-opacity="0.5" stroke="#4f46e5" stroke-width="0.8"/>
+    <text x="30" y="466" fill="#a5b4fc" font-size="10.5" font-weight="700">🔒 Pure Add-In File (.ppam)</text>
+    <text x="30" y="483" fill="#cbd5e1" font-size="9.5">Installed easily as an Office PowerPoint Add-in without administrative rights</text>
+  </g>
+
+  <!-- Flow Connector 2 -> 3 -->
+  <path d="M 717 355 L 747 355" stroke="#a855f7" stroke-width="2.5" marker-end="url(#ppt-arrow-purple)"/>
+
+  <!-- ==================== STAGE 3: OUTPUTS ==================== -->
+  <g transform="translate(750, 105)">
+    <rect width="210" height="515" rx="14" fill="url(#card-grad)" stroke="url(#border-blue)" stroke-width="1.2"/>
+    
+    <rect x="14" y="14" width="70" height="18" rx="9" fill="#3b82f6" fill-opacity="0.2"/>
+    <text x="49" y="27" fill="#60a5fa" font-size="9.5" font-weight="800" text-anchor="middle">STAGE 3</text>
+    <text x="14" y="52" fill="#f8fafc" font-size="15" font-weight="700">OUTPUTS</text>
+    <text x="14" y="68" fill="#64748b" font-size="10.5">Clean Report Deliverables</text>
+
+    <!-- Item 1: Standard Deck -->
+    <g transform="translate(14, 85)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#3b82f6" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#60a5fa" font-size="11" font-weight="700" text-anchor="middle">🖥️</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Standardized Deck</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Aligned Fonts &amp; Lines</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Ready for meeting reviews</text>
+    </g>
+
+    <!-- Item 2: Clean PDF -->
+    <g transform="translate(14, 163)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#ef4444" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#f87171" font-size="11" font-weight="700" text-anchor="middle">📄</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Exported PDF</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Compact Handout File</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Consistent across all devices</text>
+    </g>
+
+    <!-- Item 3: Outlook Email -->
+    <g transform="translate(14, 241)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="24" cy="24" r="12" fill="#f97316" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#fb923c" font-size="11" font-weight="700" text-anchor="middle">✉️</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Ready Email Draft</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Prefilled Recipients</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Deck attached automatically</text>
+    </g>
+
+    <!-- Item 4: Notes Preset -->
+    <g transform="translate(14, 319)">
+      <rect width="182" height="68" rx="9" fill="url(#subcard-grad)" stroke="#10b981" fill-opacity="0.15"/>
+      <circle cx="24" cy="24" r="12" fill="#34d399" fill-opacity="0.15"/>
+      <text x="24" y="28" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle">📋</text>
+      <text x="44" y="24" fill="#f1f5f9" font-size="12" font-weight="600">Slide Notes Presets</text>
+      <text x="44" y="40" fill="#94a3b8" font-size="10">Reusable Settings</text>
+      <text x="44" y="54" fill="#64748b" font-size="9.5">Saved inside the presentation</text>
+    </g>
+
+    <!-- Bottom Output Status -->
+    <rect x="14" y="450" width="182" height="48" rx="7" fill="#1e293b" fill-opacity="0.5" stroke="#334155" stroke-width="0.8"/>
+    <text x="24" y="468" fill="#94a3b8" font-size="10" font-weight="700">⚡ Fast Consolidation</text>
+    <text x="24" y="484" fill="#cbd5e1" font-size="9">Saves time when combining slides</text>
+  </g>
+
+  <!-- Flow Connector 3 -> 4 -->
+  <path d="M 962 355 L 987 355" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#ppt-arrow)"/>
+
+  <!-- ==================== STAGE 4: KEY PRACTICAL BENEFITS ==================== -->
+  <g transform="translate(990, 105)">
+    <rect width="170" height="515" rx="14" fill="url(#card-grad)" stroke="url(#border-green)" stroke-width="1.2"/>
+    
+    <rect x="12" y="14" width="70" height="18" rx="9" fill="#10b981" fill-opacity="0.2"/>
+    <text x="47" y="27" fill="#34d399" font-size="9.5" font-weight="800" text-anchor="middle">STAGE 4</text>
+    <text x="12" y="52" fill="#f8fafc" font-size="13.5" font-weight="700">TEAM BENEFITS</text>
+    <text x="12" y="68" fill="#64748b" font-size="10">Operational Value</text>
+
+    <!-- Benefit 1: Time Saver -->
+    <g transform="translate(12, 85)">
+      <rect width="146" height="88" rx="9" fill="url(#subcard-grad)" stroke="#065f46" stroke-width="1"/>
+      <text x="14" y="30" fill="#34d399" font-size="18" font-weight="800">Time Saver</text>
+      <text x="14" y="48" fill="#f1f5f9" font-size="11" font-weight="600">Slide Formatting</text>
+      <text x="14" y="64" fill="#94a3b8" font-size="9.5">Reduces repetitive manual slide adjustments</text>
+    </g>
+
+    <!-- Benefit 2: Unified Look -->
+    <g transform="translate(12, 185)">
+      <rect width="146" height="88" rx="9" fill="url(#subcard-grad)" stroke="#065f46" stroke-width="1"/>
+      <text x="14" y="30" fill="#34d399" font-size="18" font-weight="800">Unified Look</text>
+      <text x="14" y="48" fill="#f1f5f9" font-size="11" font-weight="600">Standard Styles</text>
+      <text x="14" y="64" fill="#94a3b8" font-size="9.5">Applies consistent fonts, colors &amp; margins</text>
+    </g>
+
+    <!-- Benefit 3: Easy Share -->
+    <g transform="translate(12, 285)">
+      <rect width="146" height="88" rx="9" fill="url(#subcard-grad)" stroke="#065f46" stroke-width="1"/>
+      <text x="14" y="30" fill="#34d399" font-size="18" font-weight="800">Easy Share</text>
+      <text x="14" y="48" fill="#f1f5f9" font-size="11" font-weight="600">Direct Emailing</text>
+      <text x="14" y="64" fill="#94a3b8" font-size="9.5">Sends slides to reviewers without leaving PPT</text>
+    </g>
+
+    <!-- Benefit 4: Pure VBA -->
+    <g transform="translate(12, 385)">
+      <rect width="146" height="88" rx="9" fill="url(#subcard-grad)" stroke="#065f46" stroke-width="1"/>
+      <text x="14" y="30" fill="#34d399" font-size="18" font-weight="800">Pure VBA</text>
+      <text x="14" y="48" fill="#f1f5f9" font-size="11" font-weight="600">Native Ribbon Tab</text>
+      <text x="14" y="64" fill="#94a3b8" font-size="9.5">Runs inside PowerPoint without external DLLs</text>
+    </g>
+
+    <!-- Tech Stack Pill -->
+    <g transform="translate(12, 485)">
+      <rect width="146" height="20" rx="5" fill="#1e293b"/>
+      <text x="73" y="14" fill="#94a3b8" font-size="9" font-weight="600" text-anchor="middle">VBA • RibbonX • Outlook MAPI</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,79 @@
+# Office temporary and lock files
+~$*
+*.tmp
+*.temp
+*.bak
+*.old
+*.log
+*.asd
+*.wbk
+
+# PowerPoint work files and add-in binaries
+*.ppt
+*.pptx
+*.pptm
+*.pps
+*.ppsx
+*.ppsm
+*.ppa
+*.ppam
+
+# Sample and test presentation decks (NEVER commit to repository)
+*샘플*
+*sample*
+*.pptx
+release/*.pptx
+release/샘플*
+
+# Exported images and local capture output
+PPT_Capture_Temp/
+PPT_ImageExport/
+*.png
+!assets/manual.ko.png
+!assets/manual.en.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.tif
+*.tiff
+
+# Local environment and secret files
+.env
+.env.*
+PLTools_Settings.ini
+*.key
+*.pem
+*.pfx
+*.cer
+*.crt
+
+# Local AI maintenance notes
+myAGENT.md
+AI_CODE_MAP.md
+
+# OS/editor noise
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Build Artifacts
+dist/
+build/
+out/
+
+# Local build, signing and packaging output (signed installers go to GitHub Releases)
+release/
+
+# Local installers (e.g. Office language pack setup)
+*.exe
+*.msi
+
+# Local AI working notes
+AGENTS.md
+scratch/
+**/__pycache__/
+*.pyc
+

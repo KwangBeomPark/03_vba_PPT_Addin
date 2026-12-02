@@ -1,0 +1,180 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" onLoad="Ribbon_onLoad">
+  <ribbon>
+    <tabs>
+      <tab idMso="TabHome" >
+        <!-- Home-tab keytips use a Y prefix so they do not collide with PowerPoint's own Home keytips. -->
+        <group id="grpEmail" getLabel="GetLabel_EmailGroup">
+          <box id="boxColEmailMain" boxStyle="vertical">
+            <button id="btnSend" label="Send to me" size="normal" imageMso="FileSendAsAttachment" keytip="YM" supertip="Sends the slides in the Slides box to yourself with automatic title. No body message prompt is shown." onAction="OnAction_SendSlides"/>
+            <menu id="mnuSettings" label="Settings" imageMso="ApplicationOptionsDialog" keytip="YO">
+              <menu id="mnuWidth" label="Slide Width" imageMso="ShapeWidth" keytip="W">
+                <toggleButton id="tglW800" label="800 px" keytip="8" getPressed="GetPressed_width" onAction="OnAction_width"/>
+                <toggleButton id="tglW1000" label="1000 px" keytip="1" getPressed="GetPressed_width" onAction="OnAction_width"/>
+                <toggleButton id="tglW1200" label="1200 px" keytip="2" getPressed="GetPressed_width" onAction="OnAction_width"/>
+                <toggleButton id="tglW1400" label="1400 px" keytip="4" getPressed="GetPressed_width" onAction="OnAction_width"/>
+              </menu>
+              <toggleButton id="tglOutline" label="Draw image outline" keytip="O" getPressed="GetPressed_tgl" onAction="OnAction_tgl" supertip="Adds a thin outline around each slide image (applies to email body and clipboard copy)."/>
+              <toggleButton id="tglQuality" label="High quality (PNG)" keytip="Q" getPressed="GetPressed_tgl" onAction="OnAction_tgl" supertip="On: export slides as high-quality PNG. Off: export as smaller JPG (applies to Send to me and clipboard copy)."/>
+              <menuSeparator id="sepEmailSettings"/>
+              <toggleButton id="tglAttachPPT" label="Attach PPT file" keytip="A" getPressed="GetPressed_tgl" onAction="OnAction_tgl" supertip="Attaches the original PowerPoint file (must be saved first). Applies to email sending only."/>
+            </menu>
+            <editBox id="txtSlideNumbers" label="Slides:" keytip="YN" getText="GetText_SlideNumbers" onChange="OnChange_SlideNumbers" sizeString="WWWW" supertip="Which slides to send or export. Enter 'All', a print-style range like '1-5' or '1~5', or a comma-separated list like '1,3,5'."/>
+          </box>
+          <box id="boxColShareTools" boxStyle="vertical">
+            <button id="btnCopySlidePng" label="Copy Slide" size="normal" imageMso="CopyPicture" keytip="YC" supertip="Copies the slide you are viewing to the clipboard with the current Settings (slide width, outline, PNG/JPG). Ready to paste into chat, email, or documents." onAction="OnAction_CopySlidePng"/>
+            <button id="btnImgSave" label="Export Images" onAction="OnAction_ImgSave" imageMso="PictureInsertFromFile" keytip="YE" size="normal" supertip="Exports slides in the Slides box as PNG files into a timestamped subfolder."/>
+          </box>
+          <separator id="sepEmailButtons"/>
+          <!-- Rebuilt on every drop so the Slide 1/2/3 labels always reflect the
+               notes of the presentation the user is looking at right now. -->
+          <dynamicMenu id="mnuSendViaNotes" label="Send via Notes" size="large" imageMso="FileSendMenu" keytip="YV" getContent="GetContent_SendViaNotes" invalidateContentOnDrop="true" supertip="Sends using the [PL_TOOLS_EMAIL] config saved in Slide 1, 2, or 3 notes."/>
+        </group>
+        <group id="grpTools" label="Tools">
+          <menu id="mnuApplyFont" label="Apply Font" imageMso="FontDialog" size="normal" keytip="YF" supertip="Applies configured fonts or highlights numbers in selected shapes, text boxes, and tables.">
+            <button id="btnApplyFontCurrentSlide" label="Current Slide Only" imageMso="FontSchemes" keytip="C" getSupertip="GetSupertip_FontBtn" onAction="OnAction_ApplyFontCurrentSlide" />
+            <button id="btnApplyFont" label="All Slides" imageMso="MultiplePages" keytip="A" getSupertip="GetSupertip_FontBtn" onAction="OnAction_ApplyFont" />
+            <button id="btnApplyFontMasters" label="Slide Masters &amp;&amp; Layouts" imageMso="ThemeFontsGallery" keytip="M" getSupertip="GetSupertip_FontBtn" onAction="OnAction_ApplyFontMasters" />
+            <menu id="mnuFontSettings" label="Font Settings" imageMso="FontDialogPowerPoint" keytip="S" supertip="The Asian (Korean, Chinese, Japanese) and English fonts that Apply Font uses.">
+              <dynamicMenu id="dmAsianFont" getLabel="GetLabel_FontMenu" imageMso="FontSize" keytip="A" getContent="GetContent_FontMenu" invalidateContentOnDrop="true" supertip="Font for Korean, Chinese and Japanese characters." />
+              <dynamicMenu id="dmEnglishFont" getLabel="GetLabel_FontMenu" imageMso="TextEffectsMenu" keytip="E" getContent="GetContent_FontMenu" invalidateContentOnDrop="true" supertip="Font for Latin letters (English, Polish and other accented letters) and numbers." />
+              <menuSeparator id="sepFontFromSelection" />
+              <button id="btnFontsFromSelection" label="Use Fonts of Selected Text" imageMso="FormatPainter" keytip="U" onAction="OnAction_FontsFromSelection" supertip="Select text formatted with the fonts you want (choose them in PowerPoint's Font box), then click this to use its Asian and English fonts." />
+            </menu>
+            <menuSeparator id="sepTableFontColor" />
+            <button id="btnRedSelectedMinus" label="Highlight: Minus (-, Δ, ↓)" imageMso="MoveDown" keytip="D" supertip="Colors minus (-), delta (Δ, △, ▲, ▼) and downward arrow (↓) numbers with the Highlight Color. Hyphens inside dates, phone numbers, and ranges (2024-05-01, 010-1234-5678, 1-5) are separators and stay unchanged. Works on selected shapes, text boxes, and tables." onAction="OnAction_RedSelectedMinus" />
+            <button id="btnRedSelectedUp" label="Highlight: Up (↑)" imageMso="MoveUp" keytip="U" supertip="Colors upward arrow (↑) numbers with the Highlight Color. Works on selected shapes, text boxes, and tables." onAction="OnAction_RedSelectedUp" />
+            <menu id="mnuHighlightColor" getLabel="GetLabel_HighlightColor" imageMso="TextHighlightColorPicker" keytip="H" supertip="Color that Highlight: Minus and Highlight: Up apply (default: Red #DC3232). Numbers already colored keep their color.">
+              <toggleButton id="tglHighlightColor_DC3232" label="Red (#DC3232)" keytip="R" getPressed="GetPressed_HighlightColor" onAction="OnAction_HighlightColor" />
+              <toggleButton id="tglHighlightColor_C00000" label="Dark Red (#C00000)" keytip="D" getPressed="GetPressed_HighlightColor" onAction="OnAction_HighlightColor" />
+              <toggleButton id="tglHighlightColor_FF0000" label="Bright Red (#FF0000)" keytip="B" getPressed="GetPressed_HighlightColor" onAction="OnAction_HighlightColor" />
+              <menuSeparator id="sepHighlightColorCustom" />
+              <button id="btnHighlightColorCustom" label="More Colors..." keytip="M" onAction="OnAction_HighlightColorCustom" supertip="Pick any color in the Windows color dialog." />
+            </menu>
+          </menu>
+          <menu id="mnuTemplate" label="Template Tools" imageMso="PageSetup" size="normal" keytip="YP">
+             <button id="btnAddSlideTitle" label="Add Title &amp;&amp; Divider" imageMso="TextBoxInsert" keytip="T" onAction="OnAction_Template" supertip="Adds or refreshes the PL Tools title text box and top divider on the selected slides. On a slide that already has one, the title text is kept and its size, color and position are updated." />
+             <button id="btnClearBelowTitle" label="Clear Content Below Divider" imageMso="ShapeDownArrow" keytip="B" supertip="Deletes slide content below a PL Tools title divider, including layout text boxes (title and subtitle placeholders) left there. The PL Tools title, divider, slide stamp, page number, date and footer, and master and layout content are kept. A backup copy is created before deletion." onAction="OnAction_Template" />
+             <menu id="mnuTitleSettings" label="Title Settings" imageMso="PropertySheet" keytip="E" supertip="Title size and color, and the divider position and weight that Add Title &amp; Divider uses.">
+               <menu id="mnuTitleSize" getLabel="GetLabel_TitleSize" imageMso="FontSizeIncrease" keytip="Z" supertip="Font size of the title text that Add Title &amp; Divider creates (default: 18 pt).">
+                 <toggleButton id="tglTitleSize14" label="14 pt" keytip="4" getPressed="GetPressed_TitleSize" onAction="OnAction_TitleSize" />
+                 <toggleButton id="tglTitleSize16" label="16 pt" keytip="6" getPressed="GetPressed_TitleSize" onAction="OnAction_TitleSize" />
+                 <toggleButton id="tglTitleSize18" label="18 pt" keytip="8" getPressed="GetPressed_TitleSize" onAction="OnAction_TitleSize" />
+                 <toggleButton id="tglTitleSize20" label="20 pt" keytip="0" getPressed="GetPressed_TitleSize" onAction="OnAction_TitleSize" />
+                 <toggleButton id="tglTitleSize24" label="24 pt" keytip="2" getPressed="GetPressed_TitleSize" onAction="OnAction_TitleSize" />
+                 <menuSeparator id="sepTitleSizeCustom" />
+                 <button id="btnTitleSizeCustom" label="Custom..." keytip="C" onAction="OnAction_TitleSizeCustom" supertip="Enter any title size from 8 to 48 pt." />
+               </menu>
+               <menu id="mnuTitleColor" getLabel="GetLabel_TitleColor" imageMso="FontColorPicker" keytip="C" supertip="Color of the title text and divider line that Add Title &amp; Divider creates (default: Black). Run Add Title &amp; Divider again to apply it to existing titles; the title text is kept.">
+                 <toggleButton id="tglTitleColor_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_TitleColor" onAction="OnAction_TitleColor" />
+                 <toggleButton id="tglTitleColor_404040" label="Dark Gray (#404040)" keytip="G" getPressed="GetPressed_TitleColor" onAction="OnAction_TitleColor" />
+                 <toggleButton id="tglTitleColor_002060" label="Navy (#002060)" keytip="N" getPressed="GetPressed_TitleColor" onAction="OnAction_TitleColor" />
+                 <toggleButton id="tglTitleColor_0070C0" label="Blue (#0070C0)" keytip="L" getPressed="GetPressed_TitleColor" onAction="OnAction_TitleColor" />
+                 <menuSeparator id="sepTitleColorCustom" />
+                 <button id="btnTitleColorCustom" label="More Colors..." keytip="M" onAction="OnAction_TitleColorCustom" supertip="Pick any color in the Windows color dialog." />
+               </menu>
+               <menu id="mnuDividerTop" getLabel="GetLabel_DividerTop" imageMso="ObjectsAlignTop" keytip="P" supertip="Distance of the divider line from the top of the slide (default: 36 pt). The title sits just above it.">
+                 <toggleButton id="tglDividerTop36" label="36 pt" keytip="3" getPressed="GetPressed_DividerTop" onAction="OnAction_DividerTop" />
+                 <toggleButton id="tglDividerTop45" label="45 pt" keytip="4" getPressed="GetPressed_DividerTop" onAction="OnAction_DividerTop" />
+                 <toggleButton id="tglDividerTop54" label="54 pt" keytip="5" getPressed="GetPressed_DividerTop" onAction="OnAction_DividerTop" />
+                 <toggleButton id="tglDividerTop72" label="72 pt" keytip="7" getPressed="GetPressed_DividerTop" onAction="OnAction_DividerTop" />
+                 <menuSeparator id="sepDividerTopCustom" />
+                 <button id="btnDividerTopCustom" label="Custom..." keytip="C" onAction="OnAction_DividerTopCustom" supertip="Enter any position from 30 to 150 pt." />
+               </menu>
+               <menu id="mnuDividerWeight" getLabel="GetLabel_DividerWeight" imageMso="LineThickness" keytip="W" supertip="Thickness of the divider line (default: 0.25 pt).">
+                 <toggleButton id="tglDividerWeight025" label="0.25 pt" keytip="1" getPressed="GetPressed_DividerWeight" onAction="OnAction_DividerWeight" />
+                 <toggleButton id="tglDividerWeight050" label="0.5 pt" keytip="2" getPressed="GetPressed_DividerWeight" onAction="OnAction_DividerWeight" />
+                 <toggleButton id="tglDividerWeight075" label="0.75 pt" keytip="3" getPressed="GetPressed_DividerWeight" onAction="OnAction_DividerWeight" />
+                 <toggleButton id="tglDividerWeight100" label="1 pt" keytip="4" getPressed="GetPressed_DividerWeight" onAction="OnAction_DividerWeight" />
+                 <toggleButton id="tglDividerWeight150" label="1.5 pt" keytip="5" getPressed="GetPressed_DividerWeight" onAction="OnAction_DividerWeight" />
+                 <menuSeparator id="sepDividerWeightCustom" />
+                 <button id="btnDividerWeightCustom" label="Custom..." keytip="C" onAction="OnAction_DividerWeightCustom" supertip="Enter any thickness from 0.1 to 6 pt." />
+               </menu>
+             </menu>
+             <menuSeparator id="sepTemplateContentTools" />
+             <button id="btnStampSecurity" label="Add Stamp" imageMso="FileMarkAsFinal" keytip="S" supertip="Adds or refreshes the stamp text (Stamp Settings; default 'Internal Use Only') at the top center of all slides and removes old stamps from masters." onAction="OnAction_Template" />
+             <button id="btnClearSecurityStamp" label="Clear Stamp" imageMso="ClearAll" keytip="R" supertip="Removes the slide stamp from all slides and slide masters." onAction="OnAction_Template" />
+             <menu id="mnuStampSettings" label="Stamp Settings" imageMso="ControlProperties" keytip="M" supertip="Text and color of the stamp that Add Stamp places.">
+               <button id="btnStampText" getLabel="GetLabel_StampText" imageMso="EditText" keytip="T" onAction="OnAction_StampText" supertip="Edit the stamp text. Leave it empty to go back to the default." />
+               <menu id="mnuStampColor" getLabel="GetLabel_StampColor" imageMso="ShapeFillColorPicker" keytip="C" supertip="Color of the stamp text (default: Gray #808080). Run Add Stamp again to apply it to existing stamps.">
+                 <toggleButton id="tglStampColor_808080" label="Gray (#808080)" keytip="G" getPressed="GetPressed_StampColor" onAction="OnAction_StampColor" />
+                 <toggleButton id="tglStampColor_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_StampColor" onAction="OnAction_StampColor" />
+                 <toggleButton id="tglStampColor_DC3232" label="Red (#DC3232)" keytip="R" getPressed="GetPressed_StampColor" onAction="OnAction_StampColor" />
+                 <toggleButton id="tglStampColor_002060" label="Navy (#002060)" keytip="N" getPressed="GetPressed_StampColor" onAction="OnAction_StampColor" />
+                 <menuSeparator id="sepStampColorCustom" />
+                 <button id="btnStampColorCustom" label="More Colors..." keytip="M" onAction="OnAction_StampColorCustom" supertip="Pick any color in the Windows color dialog." />
+               </menu>
+             </menu>
+             <menuSeparator id="sepBadge" />
+             <!-- PowerPoint did not invoke the VBA callback when this button used idQ. -->
+             <button id="btnAddNumberBadge" label="Add Badge" imageMso="ShapeOval" keytip="A" onAction="OnAction_AddNumberBadge" supertip="Adds the next badge (1, 2, 3 ... or A, B, C ...) and selects it. With a badge selected: that badge + 1; otherwise the last badge + 1. To place it at the mouse pointer: right-click this item &gt; Add to Quick Access Toolbar, hover over the slide and press Alt + its number. From the ribbon, the badge appears next to the previous one." />
+             <menu id="mnuBadgeSettings" label="Badge Settings" imageMso="Numbering" keytip="G" supertip="Background color, font color, shape, size and style (1, 2, 3 / A, B, C / a, b, c) of new badges.">
+               <menu id="mnuBadgeFill" getLabel="GetLabel_BadgeFill" keytip="B">
+                 <toggleButton id="tglBadgeFill_C00000" label="Dark Red (#C00000)" keytip="R" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
+                 <toggleButton id="tglBadgeFill_404040" label="Dark Gray (#404040)" keytip="G" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
+                 <toggleButton id="tglBadgeFill_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
+                 <menuSeparator id="sepBadgeFillCustom" />
+                 <button id="btnBadgeFillCustom" label="More Colors..." keytip="M" onAction="OnAction_BadgeFillCustom" supertip="Pick any background color in the Windows color dialog." />
+               </menu>
+               <menu id="mnuBadgeText" getLabel="GetLabel_BadgeText" keytip="F">
+                 <toggleButton id="tglBadgeText_FFFFFF" label="White (#FFFFFF)" keytip="W" getPressed="GetPressed_BadgeText" onAction="OnAction_BadgeText" />
+                 <toggleButton id="tglBadgeText_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_BadgeText" onAction="OnAction_BadgeText" />
+                 <menuSeparator id="sepBadgeTextCustom" />
+                 <button id="btnBadgeTextCustom" label="More Colors..." keytip="M" onAction="OnAction_BadgeTextCustom" supertip="Pick any font color in the Windows color dialog." />
+               </menu>
+               <menu id="mnuBadgeShape" getLabel="GetLabel_BadgeShape" keytip="S">
+                 <toggleButton id="tglBadgeShape_circle" label="Circle" keytip="C" getPressed="GetPressed_BadgeShape" onAction="OnAction_BadgeShape" />
+                 <toggleButton id="tglBadgeShape_square" label="Square" keytip="Q" getPressed="GetPressed_BadgeShape" onAction="OnAction_BadgeShape" />
+               </menu>
+               <menu id="mnuBadgeSize" getLabel="GetLabel_BadgeSize" keytip="Z">
+                 <toggleButton id="tglBadgeSize020" label="0.2 in" keytip="2" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
+                 <toggleButton id="tglBadgeSize025" label="0.25 in" keytip="5" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
+                 <toggleButton id="tglBadgeSize030" label="0.3 in" keytip="3" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
+                 <menuSeparator id="sepBadgeSizeCustom" />
+                 <button id="btnBadgeSizeCustom" label="Custom..." keytip="C" onAction="OnAction_BadgeSizeCustom" supertip="Enter any badge size from 0.1 to 1 inch." />
+               </menu>
+               <menu id="mnuBadgeStyle" getLabel="GetLabel_BadgeStyle" keytip="Y" supertip="How badges are written. Changing the style starts again at 1, A or a.">
+                 <toggleButton id="tglBadgeStyle_number" label="1, 2, 3" keytip="1" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
+                 <toggleButton id="tglBadgeStyle_upper" label="A, B, C" keytip="U" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
+                 <toggleButton id="tglBadgeStyle_lower" label="a, b, c" keytip="L" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
+               </menu>
+             </menu>
+          </menu>
+          <menu id="mnuPageNumbers" label="Page Numbers" imageMso="HeaderFooterInsert" size="normal" keytip="YB" supertip="Adds or clears slide page numbers (whole slides or section/slide) with optional skipped initial slides.">
+             <menu id="mnuSkipFirstSlides" getLabel="GetLabel_SkipFirstSlides" imageMso="NumberingGallery" keytip="K" supertip="Omits page numbers only from the first N slides. The first included slide starts at page 1.">
+               <toggleButton id="tglSkipFirst0" label="None (0)" keytip="0" getPressed="GetPressed_SkipFirstSlides" onAction="OnAction_SkipFirstSlides" />
+               <toggleButton id="tglSkipFirst1" label="1 Slide" keytip="1" getPressed="GetPressed_SkipFirstSlides" onAction="OnAction_SkipFirstSlides" />
+               <toggleButton id="tglSkipFirst2" label="2 Slides" keytip="2" getPressed="GetPressed_SkipFirstSlides" onAction="OnAction_SkipFirstSlides" />
+               <toggleButton id="tglSkipFirst3" label="3 Slides" keytip="3" getPressed="GetPressed_SkipFirstSlides" onAction="OnAction_SkipFirstSlides" />
+               <toggleButton id="tglSkipFirst4" label="4 Slides" keytip="4" getPressed="GetPressed_SkipFirstSlides" onAction="OnAction_SkipFirstSlides" />
+               <toggleButton id="tglSkipFirst5" label="5 Slides" keytip="5" getPressed="GetPressed_SkipFirstSlides" onAction="OnAction_SkipFirstSlides" />
+               <menuSeparator id="sepSkipFirstCustom" />
+               <button id="btnSkipFirstCustom" label="Custom..." keytip="C" onAction="OnAction_SkipFirstSlidesCustom" supertip="Enter any number of initial slides to leave unnumbered." />
+             </menu>
+             <menu id="mnuPageNumberFormat" getLabel="GetLabel_PageNumberFormat" imageMso="NumberFormatsDialog" keytip="F" supertip="How each page number is written (default: 3 / 12). Applies to Page No. : Whole Slides and to normal sections in Page No. : Section / Slide.">
+               <toggleButton id="tglPageFormat1" label="3 / 12" keytip="1" getPressed="GetPressed_PageNumberFormat" onAction="OnAction_PageNumberFormat" />
+               <toggleButton id="tglPageFormat2" label="- 3 -" keytip="2" getPressed="GetPressed_PageNumberFormat" onAction="OnAction_PageNumberFormat" />
+               <toggleButton id="tglPageFormat3" label="Page 3 of 12" keytip="3" getPressed="GetPressed_PageNumberFormat" onAction="OnAction_PageNumberFormat" />
+               <toggleButton id="tglPageFormat4" label="3" keytip="4" getPressed="GetPressed_PageNumberFormat" onAction="OnAction_PageNumberFormat" />
+             </menu>
+             <button id="btnPageNumbersWhole" label="Page No. : Whole Slides" imageMso="NumberInsert" keytip="W" supertip="Numbers all included slides continuously, ignoring section boundaries. For example, skipping the first 2 slides in a 20-slide deck produces 1 / 18 through 18 / 18." onAction="OnAction_Template" />
+             <button id="btnPageNumbersSection" label="Page No. : Section / Slide" imageMso="SectionAdd" keytip="E" supertip="Displays normal slides as section order / slide order, such as 2 / 3. Adjacent sections beginning with App_ or 유첨 share sequential appendix numbering; a normal section resets it." onAction="OnAction_Template" />
+             <menuSeparator id="sepPageNumberClear" />
+             <button id="btnClearFooterNumbers" label="Page No. : Clear" imageMso="Delete" keytip="C" supertip="Saves the current presentation, then removes all PL Tools page-number shapes and recognizable bottom-center manual page numbers." onAction="OnAction_Template" />
+          </menu>
+          <!-- Update badge: visible only while a newer published release is known. -->
+          <button id="btnUpdateAvailable" getLabel="GetLabel_UpdateBadge" getVisible="GetVisible_UpdateBadge" imageMso="Info" keytip="YU" size="normal" supertip="A newer PL Tools release is available. Click to review it and download a verified copy. Nothing is installed automatically." onAction="OnAction_CheckForUpdates" />
+        </group>
+      </tab>
+      <tab idMso="TabDeveloper">
+        <group id="grpPLToolsSettings" getLabel="GetLabel_SettingsGroup">
+          <editBox id="txtEmailDomain" label="Email Domain:" keytip="YD" getText="GetText_Settings" onChange="OnChange_SettingsText"/>
+          <editBox id="txtSMTPServer" label="SMTP Server:" keytip="YS" getText="GetText_Settings" onChange="OnChange_SettingsText"/>
+          <editBox id="txtSMTPPort" label="SMTP Port:" keytip="YP" getText="GetText_Settings" onChange="OnChange_SettingsText"/>
+        </group>
+        <group id="grpPLToolsUpdate" label="PL Tools Update">
+          <button id="btnCheckForUpdates" getLabel="GetLabel_CheckForUpdates" size="large" imageMso="RefreshAll" keytip="YU" onAction="OnAction_CheckForUpdates" supertip="Checks the public PL Tools release channel, compares semantic versions, and downloads a verified update without installing it."/>
+          <toggleButton id="tglAutoUpdateCheck" label="Daily Update Check" size="large" imageMso="CalendarInsert" keytip="YL" getPressed="GetPressed_AutoUpdateCheck" onAction="OnAction_AutoUpdateCheck" supertip="When on, PL Tools checks the public release channel in the background at most once a day and shows an update badge on the Home tab. Nothing is downloaded or installed automatically."/>        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>
