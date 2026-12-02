@@ -13,8 +13,8 @@ Every production release must satisfy all of these rules:
 3. Build and compile the PowerPoint add-in from the matching source commit using `scripts/Build-Addin.ps1`.
 4. Digitally sign the VBA project using the approved code-signing certificate.
 5. Preserve existing release files. Prepare each new version separately; never overwrite or prune signed files as part of packaging.
-6. Upload exactly three assets: `PLToolsPPTAddin-v<version>.ppam`, `build-manifest.v<version>.json`, and `SHA256SUMS.v<version>.txt`. PPTM files are local inputs, not public release assets.
-7. Create a draft, verify its three uploaded assets, then publish it as a full release. Keep failed or incomplete uploads as drafts.
+6. Upload exactly four assets: the three update-channel files `PLToolsPPTAddin-v<version>.ppam`, `build-manifest.v<version>.json` and `SHA256SUMS.v<version>.txt`, and the signed installer `App03_PLToolsPPTAddin_Setup_v<x_y_z>.exe` (see Installer below; `SHA256SUMS` does not cover it, so its SHA-256 goes in the release notes). The update client only looks for the `.ppam`; the installer is for first installs and for users on 1.5.5 or earlier, whose update check cannot see this repository. PPTM files are local inputs, not public release assets.
+7. Create a draft, verify its four uploaded assets, then publish it as a full release. Keep failed or incomplete uploads as drafts.
 8. Include the source commit SHA and user-facing changes in the release notes.
 
 The update client rejects tags that are not `vMAJOR.MINOR.PATCH`, unexpected asset names or URLs, missing asset sizes, missing SHA-256 digests, and downloads whose size or digest does not match GitHub's release metadata.
@@ -70,18 +70,24 @@ $ErrorActionPreference = 'Stop'
 $version = '1.4.1'
 $tag = 'v' + $version
 $repo = 'KwangBeomPark/03_vba_PPT_Addin'
-$names = @("PLToolsPPTAddin-v$version.ppam", "build-manifest.v$version.json", "SHA256SUMS.v$version.txt")
-$assets = @($names | ForEach-Object { (Get-Item -LiteralPath (Join-Path 'release' $_)).FullName })
+$installer = 'App03_PLToolsPPTAddin_Setup_v' + $version.Replace('.', '_') + '.exe'
+$names = @("PLToolsPPTAddin-v$version.ppam", "build-manifest.v$version.json", "SHA256SUMS.v$version.txt", $installer)
+$localPath = @{}
+foreach ($name in $names) {
+  $folder = if ($name -ceq $installer) { 'build\installer' } else { 'release' }
+  $localPath[$name] = (Get-Item -LiteralPath (Join-Path $folder $name)).FullName
+}
+$assets = @($names | ForEach-Object { $localPath[$_] })
 gh release create $tag @assets --repo $repo --draft --title "PL Tools $tag" --notes-file "scratch\release_notes_$tag.md"
 if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed. Inspect the draft; do not overwrite or publish it.' }
 
 $draftText = gh release view $tag --repo $repo --json tagName,isDraft,isPrerelease,assets
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect draft.' }
 $draft = $draftText | ConvertFrom-Json
-if ($draft.tagName -cne $tag -or -not $draft.isDraft -or $draft.isPrerelease -or @($draft.assets).Count -ne 3) { throw 'Unexpected draft identity/state/asset count.' }
+if ($draft.tagName -cne $tag -or -not $draft.isDraft -or $draft.isPrerelease -or @($draft.assets).Count -ne 4) { throw 'Unexpected draft identity/state/asset count.' }
 foreach ($asset in $draft.assets) {
   if ($asset.name -cnotin $names -or $asset.state -cne 'uploaded') { throw 'Unexpected or incomplete asset.' }
-  $local = Get-Item -LiteralPath (Join-Path 'release' $asset.name)
+  $local = Get-Item -LiteralPath $localPath[$asset.name]
   $digest = 'sha256:' + (Get-FileHash -LiteralPath $local.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($asset.size -ne $local.Length -or $asset.digest -cne $digest) { throw 'Uploaded size or digest mismatch.' }
 }
@@ -91,9 +97,9 @@ $verifyDir = Join-Path 'build' ('publication-check-' + [guid]::NewGuid().ToStrin
 gh release download $tag --repo $repo --dir $verifyDir
 if ($LASTEXITCODE -ne 0) { throw 'Draft download failed; keep it as a draft.' }
 $downloads = @(Get-ChildItem -LiteralPath $verifyDir -File)
-if ($downloads.Count -ne 3) { throw 'Downloaded asset count is not three.' }
+if ($downloads.Count -ne 4) { throw 'Downloaded asset count is not four.' }
 foreach ($file in $downloads) {
-  if ($file.Name -cnotin $names -or (Get-FileHash -LiteralPath $file.FullName).Hash -cne (Get-FileHash -LiteralPath (Join-Path 'release' $file.Name)).Hash) { throw 'Downloaded names or bytes differ.' }
+  if ($file.Name -cnotin $names -or (Get-FileHash -LiteralPath $file.FullName).Hash -cne (Get-FileHash -LiteralPath $localPath[$file.Name]).Hash) { throw 'Downloaded names or bytes differ.' }
 }
 # Verify the downloaded final PPAM's VBA signature in PowerPoint before the next command.
 # Stop here if Office verification fails or has not been performed.
@@ -108,7 +114,7 @@ gh release view $tag --repo $repo --json tagName,isDraft,isPrerelease,assets
 if ($LASTEXITCODE -ne 0) { throw 'Post-publication verification unavailable.' }
 ```
 
-Confirm the published tag, full-release state, exact three asset names, upload state, sizes, and SHA-256 digests still match the verified draft. Keep the downloaded inspection files for review. This procedure is not an automated publisher; missing assets or failed verification require inspection before any publication action.
+Confirm the published tag, full-release state, exact four asset names, upload state, sizes, and SHA-256 digests still match the verified draft. Keep the downloaded inspection files for review. This procedure is not an automated publisher; missing assets or failed verification require inspection before any publication action.
 
 Do not upload source archives, credentials, internal configuration, unsigned builds, or real presentation files. The add-in downloads and verifies an update but never installs or executes it automatically.
 
