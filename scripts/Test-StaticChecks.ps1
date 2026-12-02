@@ -592,7 +592,174 @@ Assert-Check ($setupSource -match '(?m)^UninstallDisplayIcon=\{uninstallexe\}\s*
 # setup engine copy in %TEMP% unsigned, and Smart App Control blocks it
 # (Error 4551, first 1.5.1 installer).
 Assert-Check ($setupSource -match '(?m)^SignTool=plsign\s*$' -and $setupSource -match '(?m)^SignedUninstaller=yes\s*$') 'installer/setup.iss must sign through SignTool=plsign with SignedUninstaller=yes.'
-Assert-Check ($updateSource -match 'PLToolsPPTAddin-Releases') 'Update channel repository is missing.'
+# The update channel is this public repository. Through 1.5.5 it pointed at
+# PLToolsPPTAddin-Releases, which no longer exists, and the old check only
+# asserted that the name was present, so every update check failed unnoticed.
+# Pin the exact owner/repository, and make every releases link in the docs and
+# the publishing example agree with it.
+$expectedUpdateChannel = 'KwangBeomPark/03_vba_PPT_Addin'
+$ownerMatch = [regex]::Match($updateSource, '(?m)^Private Const cUPDATE_OWNER As String = "([^"]+)"')
+$repositoryMatch = [regex]::Match($updateSource, '(?m)^Private Const cUPDATE_REPOSITORY As String = "([^"]+)"')
+$updateChannel = $ownerMatch.Groups[1].Value + '/' + $repositoryMatch.Groups[1].Value
+Assert-Check ($ownerMatch.Success -and $repositoryMatch.Success -and $updateChannel -ceq $expectedUpdateChannel) "Update channel must be '$expectedUpdateChannel', found '$updateChannel'."
+Assert-Check ($updateSource -notmatch 'PLToolsPPTAddin-Releases') 'Update module still refers to the retired PLToolsPPTAddin-Releases channel.'
+# Every URL the module builds must come from those two constants: the only
+# GitHub string literals allowed are the bare hosts, and the latest-release API,
+# the releases page and the expected asset URL must each append cUPDATE_REPOSITORY.
+foreach ($githubLiteral in [regex]::Matches($updateSource, '(?i)"(https?://(?:api\.)?github\.com/[^"]*)"')) {
+    Assert-Check ($githubLiteral.Groups[1].Value -cin @('https://api.github.com/repos/', 'https://github.com/')) "Update module hard-codes a GitHub URL '$($githubLiteral.Groups[1].Value)'; build it from cUPDATE_OWNER and cUPDATE_REPOSITORY."
+}
+Assert-Check ($updateSource -match '"https://api\.github\.com/repos/" & cUPDATE_OWNER & "/" & _\s+cUPDATE_REPOSITORY & "/releases/latest"') 'The latest-release API URL must be built from cUPDATE_OWNER and cUPDATE_REPOSITORY.'
+Assert-Check ($updateSource -match 'releasePageUrl = "https://github\.com/" & cUPDATE_OWNER & "/" & _\s+cUPDATE_REPOSITORY & "/releases"') 'The releases page URL must be built from cUPDATE_OWNER and cUPDATE_REPOSITORY.'
+Assert-Check ($updateSource -match 'expectedUrl = "https://github\.com/" & cUPDATE_OWNER & "/" & cUPDATE_REPOSITORY & _\s+"/releases/download/v"') 'The expected asset URL must be built from cUPDATE_OWNER and cUPDATE_REPOSITORY.'
+$channelDocFiles = @(Get-ChildItem -LiteralPath $repositoryRoot -Filter 'README*.md' -File) + @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'docs') -Filter '*.md' -File)
+foreach ($docFile in $channelDocFiles) {
+    $docText = Get-Content -LiteralPath $docFile.FullName -Raw -Encoding utf8
+    foreach ($link in [regex]::Matches($docText, '(?i)(?<![A-Za-z0-9.-])github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/releases(?![A-Za-z0-9_-])')) {
+        Assert-Check ($link.Groups[1].Value -ceq $expectedUpdateChannel) "$($docFile.Name) links to releases of '$($link.Groups[1].Value)', not the update channel '$expectedUpdateChannel'."
+    }
+}
+# The publishing example sets $repo once to the channel, and every gh command
+# in it targets --repo $repo, never another literal repository.
+$releaseProcessText = Get-Content -LiteralPath (Join-Path $repositoryRoot 'docs\release-process.md') -Raw -Encoding utf8
+$repoAssignments = @([regex]::Matches($releaseProcessText, '(?m)^\s*\$repo\s*=\s*[''"]([^''"]*)[''"]'))
+Assert-Check ($repoAssignments.Count -eq 1 -and $repoAssignments[0].Groups[1].Value -ceq $expectedUpdateChannel) "release-process.md must set `$repo once to '$expectedUpdateChannel' (found $($repoAssignments.Count) assignment(s))."
+$repoArguments = @([regex]::Matches($releaseProcessText, '--repo[\s=]+(\S+)'))
+Assert-Check ($repoArguments.Count -gt 0) 'release-process.md publishing example has no --repo argument.'
+foreach ($repoArgument in $repoArguments) {
+    Assert-Check ($repoArgument.Groups[1].Value -ceq '$repo') "release-process.md passes --repo $($repoArgument.Groups[1].Value); use --repo `$repo."
+}
+# A download whose final URL Windows cannot report must fail; through 1.5.5
+# an empty URL skipped the allowed-host check.
+$downloadCode = Get-ProcedureCode -Source $updateSource -Name 'Update_DownloadAndVerify'
+Assert-Check ($downloadCode -match '(?m)^\s*If finalUrl = "" Then\s*\r?\n\s*Err\.Raise') 'Update_DownloadAndVerify must fail when the final download URL is empty.'
+Assert-Check ($downloadCode -match '(?m)^\s*If Not Update_IsAllowedFinalDownloadUrl\(finalUrl, downloadUrl\) Then\s*\r?\n\s*Err\.Raise') 'Update_DownloadAndVerify must check every final download URL against the allowed hosts.'
+# ...and the URL checked is the one WinHTTP reports after Send, not a copy of the request URL.
+$sendPos = $downloadCode.IndexOf('http.Send')
+$readFinalPos = $downloadCode.IndexOf('finalUrl = CStr(http.Option(1))')
+$emptyCheckPos = $downloadCode.IndexOf('If finalUrl = "" Then')
+Assert-Check ($sendPos -ge 0 -and $readFinalPos -gt $sendPos -and $emptyCheckPos -gt $readFinalPos) 'Update_DownloadAndVerify must read finalUrl from http.Option(1) after Send and before checking it.'
+# VBA names are case-insensitive, Let is optional and ":" joins statements.
+Assert-Check (([regex]::Matches($downloadCode, '(?im)(?:^|:)\s*(?:Let\s+)?finalUrl\s*=')).Count -eq 1) 'finalUrl must be assigned only from http.Option(1).'
+# A 200 answer whose tag cannot be used must clear the badge, in both checks.
+Assert-Check ((Get-ProcedureCode -Source $updateSource -Name 'Update_PollBackgroundCheck') -match '(?m)^\s*m_sKnownLatestVersion = Update_GetReleaseTagVersion\(') 'The background check must store the parsed tag (even "") so an unusable tag clears the badge.'
+$manualCheckCode = Get-ProcedureCode -Source $updateSource -Name 'Update_CheckForLatestRelease'
+$recordPos = $manualCheckCode.IndexOf('Call Update_RecordCheckResult(latestVersion)')
+$tagErrorPos = $manualCheckCode.IndexOf('vbObjectError + 811')
+Assert-Check ($recordPos -ge 0 -and $tagErrorPos -gt $recordPos) 'Check for Updates must record the result before rejecting an unusable tag.'
+# A 404 (no published release) must stop the Home-tab button naming a version
+# that a click would then report as missing; 403/429 must keep it.
+Assert-Check ($manualCheckCode -match '(?m)^\s*Case 404\s*\r?\n\s*Call Update_RecordCheckResult\(""\)\s*\r?\n') 'Check for Updates must record "" on a 404 before reporting it.'
+$pollCode = Get-ProcedureCode -Source $updateSource -Name 'Update_PollBackgroundCheck'
+Assert-Check ($pollCode -match '(?m)^\s*ElseIf CLng\(http\.Status\) = 404 Then\s*\r?\n\s*m_sKnownLatestVersion = ""\s*\r?\n\s*End If') 'The background check must clear the known version on a 404.'
+Assert-Check (([regex]::Matches($pollCode, '(?m)^\s*m_sKnownLatestVersion = ""')).Count -eq 1 -and $pollCode -notmatch '(?i)\b(?:403|429)\b') 'The background check must keep the known version on 403/429.'
+# Behavior test: run the real release-JSON reader and tag check from
+# Mod08_Update.bas under VBScript. Through 1.5.5 the reader searched the whole
+# response for the next "size"/"digest" after the asset name, so another
+# asset's values could be taken; and "V1.5.7" passed the version check but
+# not the asset URL check. JSON is written with ' for " to keep it readable.
+if (Test-Path -LiteralPath $cscript) {
+    $updateJsonFns = foreach ($fn in 'Update_JsonSkipWhitespace', 'Update_JsonReadString', 'Update_JsonRootObjectStart',
+                                     'Update_JsonStringEnd', 'Update_JsonContainerEnd', 'Update_JsonTopLevelValue',
+                                     'Update_JsonTopLevelString', 'Update_JsonTopLevelLong', 'Update_FindReleaseAsset',
+                                     'Update_NormalizeVersion', 'Update_TryParseVersion', 'Update_TryParseVersionPart',
+                                     'Update_NormalizeReleaseTag', 'Update_GetReleaseTagVersion') {
+        $m = [regex]::Match($updateSource, '(?ims)^(?:Private\s+|Public\s+)?(Function|Sub)\s+' + $fn + '\b.*?^End\s+\1\b')
+        Assert-Check $m.Success "Update procedure $fn was not found."
+        $m.Value
+    }
+    $updateJsonCode = Convert-VbaToVbs ($updateJsonFns -join "`r`n")
+    # VBScript has no Like and no On Error GoTo <label>; both uses are simple pre-checks.
+    $updateJsonCode = $updateJsonCode.Replace('partText Like "*[!0-9]*"', 'HasNonDigitForTest(partText)')
+    $updateJsonCode = $updateJsonCode.Replace('unicodeHex Like "*[!0-9A-Fa-f]*"', 'HasNonHexForTest(unicodeHex)')
+    $updateJsonCode = [regex]::Replace($updateJsonCode, '(?m)^\s*On Error GoTo SafeExit\s*$', '    On Error Resume Next')
+    $updateJsonCode = [regex]::Replace($updateJsonCode, '(?m)^SafeExit:\s*$', '')
+    # VBScript cannot assign Split() to a variable declared as "Dim parts()".
+    $updateJsonCode = [regex]::Replace($updateJsonCode, '(?m)^(\s*Dim\s+\w+)\(\)\s*$', '$1')
+    $updateJsonVbs = "Option Explicit`r`n" + $updateJsonCode + "`r`n" + @'
+Function HasNonDigitForTest(s)
+    Dim re: Set re = New RegExp: re.Pattern = "[^0-9]": HasNonDigitForTest = re.Test(s)
+End Function
+Function HasNonHexForTest(s)
+    Dim re: Set re = New RegExp: re.Pattern = "[^0-9A-Fa-f]": HasNonHexForTest = re.Test(s)
+End Function
+Function J(s)
+    J = Replace(s, "'", Chr(34))
+End Function
+Function AssetCase(label, json)
+    Dim url, size, digest
+    url = "-": size = -1: digest = "-"
+    If Update_FindReleaseAsset(J(json), "PLToolsPPTAddin-v1.5.7.ppam", url, size, digest) Then
+        AssetCase = label & "=" & url & "|" & size & "|" & digest & ";"
+    Else
+        AssetCase = label & "=none;"
+    End If
+End Function
+Dim exe, ppam, out, t
+exe = "{'url':'u1','name':'App03_PLToolsPPTAddin_Setup_v1_5_7.exe','uploader':{'login':'x','name':'PLToolsPPTAddin-v1.5.7.ppam'},'size':222,'digest':'sha256:exe','browser_download_url':'https://x/exe'}"
+ppam = "{'url':'u2','name':'PLToolsPPTAddin-v1.5.7.ppam','label':null,'size':111,'digest':'sha256:ppam','browser_download_url':'https://x/ppam'}"
+out = ""
+' GitHub's order, installer first.
+out = out & AssetCase("order", "{'tag_name':'v1.5.7','body':'a } ] \' { [ \'name\':\'PLToolsPPTAddin-v1.5.7.ppam\'','assets':[" & exe & "," & ppam & "]}")
+' size and digest before name, another asset after it.
+out = out & AssetCase("reordered", "{'assets':[{'size':111,'digest':'sha256:ppam','browser_download_url':'https://x/ppam','name':'PLToolsPPTAddin-v1.5.7.ppam'}," & exe & "]}")
+' The ppam has no digest: the next asset's digest must not be used.
+out = out & AssetCase("nodigest", "{'assets':[{'name':'PLToolsPPTAddin-v1.5.7.ppam','size':111,'browser_download_url':'https://x/ppam'}," & exe & "]}")
+' Only the installer, whose uploader (before and after its own name) carries the ppam name.
+out = out & AssetCase("nested", "{'assets':[" & exe & "]}")
+out = out & AssetCase("nestedfirst", "{'assets':[{'uploader':{'name':'PLToolsPPTAddin-v1.5.7.ppam'},'name':'App03_PLToolsPPTAddin_Setup_v1_5_7.exe','size':222,'digest':'sha256:exe','browser_download_url':'https://x/exe'}]}")
+' Ten digits, one past the largest Long.
+out = out & AssetCase("bigsize", "{'assets':[{'name':'PLToolsPPTAddin-v1.5.7.ppam','size':2147483648,'digest':'sha256:ppam','browser_download_url':'https://x/ppam'}]}")
+out = out & AssetCase("maxsize", "{'assets':[{'name':'PLToolsPPTAddin-v1.5.7.ppam','size':2147483647,'digest':'sha256:ppam','browser_download_url':'https://x/ppam'}]}")
+out = out & AssetCase("notarray", "{'assets':{'name':'PLToolsPPTAddin-v1.5.7.ppam'}}")
+' size must be a whole JSON integer.
+For Each t In Array("111.5", "111e2", "0111", "-1", "'111'", "0", "111 true", "111 ")
+    out = out & AssetCase("size[" & t & "]", "{'assets':[{'name':'PLToolsPPTAddin-v1.5.7.ppam','size':" & t & ",'digest':'sha256:ppam','browser_download_url':'https://x/ppam'}]}")
+Next
+' Keys are compared after decoding escapes.
+out = out & AssetCase("escapedkey", "{'assets':[{'n" & Chr(92) & "u0061me':'PLToolsPPTAddin-v1.5.7.ppam','size':111,'digest':'sha256:ppam','browser_download_url':'https://x/ppam'}]}")
+' Malformed or truncated JSON is not read.
+out = out & AssetCase("truncated", "{'assets':[" & ppam)
+out = out & AssetCase("wrongclose", "{'assets':[" & ppam & "}}")
+For Each t In Array("v1.5.7", "V1.5.7", "1.5.7", "v01.5.7", " v1.5.7", "v1.5.7 ", "v1.5", "v1.5.7-beta", "v1.5.7.1", "v10.20.30")
+    out = out & "tag[" & t & "]=" & Update_GetReleaseTagVersion(J("{'tag_name':'" & t & "'}")) & ";"
+Next
+' Only a top-level tag_name counts.
+out = out & "nestedtag=" & Update_GetReleaseTagVersion(J("{'author':{'tag_name':'v9.9.9'},'body':'\'tag_name\':\'v8.8.8\''}")) & ";"
+out = out & "toptag=" & Update_GetReleaseTagVersion(J("{'author':{'tag_name':'v9.9.9'},'tag_name':'v1.5.7'}")) & ";"
+out = out & "notjson=" & Update_GetReleaseTagVersion("<html>") & ";"
+out = out & "escapedtag=" & Update_GetReleaseTagVersion(J("{'" & Chr(92) & "u0074ag_name':'v1.5.7'}")) & ";"
+out = out & "wrongbracket=" & Update_GetReleaseTagVersion(J("{'tag_name':'v1.5.7']")) & ";"
+out = out & "valueaskey=" & Update_GetReleaseTagVersion(J("{'body':'tag_name':'v1.5.7'}")) & ";"
+out = out & "truncatedtag=" & Update_GetReleaseTagVersion(J("{'tag_name':'v1.5.7'")) & ";"
+' A member without a value, or an empty member, ends the read.
+out = out & "missingvalue=" & Update_GetReleaseTagVersion(J("{'body':,'tag_name':'v1.5.7'}")) & ";"
+out = out & "leadingcomma=" & Update_GetReleaseTagVersion(J("{,'tag_name':'v1.5.7'}")) & ";"
+out = out & "doublecomma=" & Update_GetReleaseTagVersion(J("{'id':1,,'tag_name':'v1.5.7'}")) & ";"
+' Literal, number, object and array values before the tag are fine.
+out = out & "literals=" & Update_GetReleaseTagVersion(J("{ 'draft' : false , 'n':null,'x':-1.5e3,'o':{},'a':[],'tag_name' : 'v1.5.7' }")) & ";"
+WScript.Echo out
+'@
+    $updateJsonDir = Join-Path ([IO.Path]::GetTempPath()) ('pltools-updatejson-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $updateJsonDir | Out-Null
+    try {
+        $updateJsonPath = Join-Path $updateJsonDir 'updatejson.vbs'
+        [IO.File]::WriteAllText($updateJsonPath, $updateJsonVbs, [Text.Encoding]::ASCII)
+        $savedPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $updateJsonOut = (& $cscript //nologo $updateJsonPath 2>&1 | ForEach-Object { "$_" }) -join ' '
+        $ErrorActionPreference = $savedPreference
+        $expectedUpdateJson = 'order=https://x/ppam|111|sha256:ppam;reordered=https://x/ppam|111|sha256:ppam;nodigest=none;nested=none;nestedfirst=none;bigsize=none;maxsize=https://x/ppam|2147483647|sha256:ppam;notarray=none;' +
+                              "size[111.5]=none;size[111e2]=none;size[0111]=none;size[-1]=none;size['111']=none;size[0]=https://x/ppam|0|sha256:ppam;size[111 true]=none;size[111 ]=https://x/ppam|111|sha256:ppam;" +
+                              'escapedkey=https://x/ppam|111|sha256:ppam;truncated=none;wrongclose=none;' +
+                              'tag[v1.5.7]=1.5.7;tag[V1.5.7]=;tag[1.5.7]=;tag[v01.5.7]=;tag[ v1.5.7]=;tag[v1.5.7 ]=;tag[v1.5]=;tag[v1.5.7-beta]=;tag[v1.5.7.1]=;tag[v10.20.30]=10.20.30;' +
+                              'nestedtag=;toptag=1.5.7;notjson=;escapedtag=1.5.7;wrongbracket=;valueaskey=;truncatedtag=;missingvalue=;leadingcomma=;doublecomma=;literals=1.5.7;'
+        Assert-Check ($updateJsonOut.Trim() -ceq $expectedUpdateJson) "Update release JSON test: got '$($updateJsonOut.Trim())'."
+    }
+    finally {
+        Remove-Item -LiteralPath $updateJsonDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 Assert-Check ($updateSource -match 'Update_CompareVersions') 'Semantic version comparison is missing.'
 Assert-Check ($updateSource -match 'Update_FileSha256') 'Downloaded updates must be SHA-256 verified.'
 Assert-Check ($updateSource -match 'cCALG_SHA_256 As Long = &H800C&') 'SHA-256 algorithm ID must be a positive Long value.'
@@ -606,7 +773,17 @@ foreach ($routine in @('Update_StartBackgroundCheck', 'Update_PollBackgroundChec
     Assert-Check ($null -ne $body -and $body -notmatch 'Update_DownloadAndVerify|PL_MsgBox') "$routine must stay silent and must never download."
 }
 Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name 'EnsureInitialized') -match 'Update_PollBackgroundCheck') 'EnsureInitialized must poll the background update check.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='button'][@id='btnUpdateAvailable'][@getVisible='GetVisible_UpdateBadge']")) 'The Home-tab update badge is missing.'
+$homeUpdateNode = $ribbonXml.SelectSingleNode("//*[local-name()='tab'][@idMso='TabHome']//*[local-name()='button'][@id='btnHomeCheckForUpdates']")
+Assert-Check ($null -ne $homeUpdateNode) 'The Home tab must have the btnHomeCheckForUpdates button.'
+if ($homeUpdateNode) {
+    Assert-Check ($homeUpdateNode.GetAttribute('onAction') -eq 'OnAction_CheckForUpdates') 'The Home-tab update button must run the full update check.'
+    Assert-Check ($homeUpdateNode.GetAttribute('getLabel') -eq 'GetLabel_HomeUpdate') 'The Home-tab update button must use GetLabel_HomeUpdate.'
+    Assert-Check (-not $homeUpdateNode.HasAttribute('getVisible') -and -not $homeUpdateNode.HasAttribute('visible')) 'The Home-tab update button must always be visible.'
+}
+Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='btnUpdateAvailable']") -and $ribbonStateSource -notmatch 'btnUpdateAvailable|GetVisible_UpdateBadge|GetLabel_UpdateBadge') 'The old hide-until-newer update badge is still referenced.'
+$homeLabelBody = Get-ProcedureBody -Source $ribbonStateSource -Name 'GetLabel_HomeUpdate'
+Assert-Check ($null -ne $homeLabelBody -and $homeLabelBody -match 'Update_IsNewerVersionKnown\(\)' -and $homeLabelBody -match '"Update v" & Update_GetKnownLatestVersion\(\)' -and $homeLabelBody -match '"Check Updates"') 'GetLabel_HomeUpdate must show Update vX.Y.Z only while a newer version is known, else Check Updates.'
+Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name 'RibbonState_InvalidateUpdateBadge') -match 'InvalidateControl "btnHomeCheckForUpdates"') 'A finished update check must refresh the Home-tab update button.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='toggleButton'][@id='tglAutoUpdateCheck']")) 'Users must be able to turn the daily update check off.'
 
 # Settings live in PL_Suite only. The old PLToolsPPTAddin\Settings location is

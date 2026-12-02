@@ -13,7 +13,7 @@
 ; that name is the Check for Updates channel's asset name and stays as is)
 
 #ifndef MyAppVersion
-#define MyAppVersion "1.5.5"
+#define MyAppVersion "1.5.6"
 #endif
 
 ; v1_5_1: underscores, as PowerPoint mis-parses add-in names with extra dots.

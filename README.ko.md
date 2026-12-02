@@ -110,17 +110,17 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
 
 - **`Export Images`**: 숨김 슬라이드를 제외한 슬라이드를 실행마다 새 타임스탬프 하위 폴더에 PNG로 저장합니다. 한글 파일명을 안전하게 보존하며, 리본의 `Slides` 입력 범위(`g_sSlideNumbers`)와 너비 설정이 연동됩니다. 저장 위치는 `문서\PPT_ImageExport`이고, 끝나면 그 폴더를 열어 줍니다. 대량 슬라이드 내보내기 시 ESC 키로 언제든 안전 취소가 가능합니다.
 - **`Copy Slide`**: 지금 보고 있는 슬라이드를 PNG/JPG 이미지로 클립보드에 복사합니다. 너비(Slide Width, 기본 1000px), 테두리(Draw image outline), 포맷(PNG/JPG)은 모두 홈 탭 Settings를 따릅니다. `Send to me`, `Export Images`와 같은 너비를 씁니다. Teams, 메일, 문서에 바로 붙여넣을 수 있습니다.
-- **개발자 탭 기본 설정 (`PL Tools Settings`)**: 이메일 도메인, SMTP 서버와 포트를 사용자별로 저장합니다(글꼴과 스탬프 문구는 홈 탭 메뉴에서 정합니다). `Send to me`는 본인(발신자)에게만 보냅니다. 그룹 헤더 레이블에 현재 설치된 버전(예: `Current Version 1.5.5`)이 동적으로 표시됩니다.
+- **개발자 탭 기본 설정 (`PL Tools Settings`)**: 이메일 도메인, SMTP 서버와 포트를 사용자별로 저장합니다(글꼴과 스탬프 문구는 홈 탭 메뉴에서 정합니다). `Send to me`는 본인(발신자)에게만 보냅니다. 그룹 헤더 레이블에 현재 설치된 버전(예: `Current Version 1.5.6`)이 동적으로 표시됩니다.
 - **다국어(영문/폴란드/한국어) 유니코드 지원 (`PL_MsgBox`)**: Win32 `MessageBoxW` 유니코드 엔진을 전역 탑재하여, 영문 및 폴란드어 Windows/Office 환경에서도 한글 제목, 본문, 알림 메시지가 글자 깨짐(Mojibake) 없이 선명하게 표시됩니다. 이메일 발송 전 확인창(`Confirm Send via Notes`)에서도 긴 본문과 줄바꿈을 안전하게 미리 볼 수 있습니다.
 - **한글 첨부파일명 지원**: `Send to me`와 `Send via Notes`에서 PowerPoint 원본을 첨부하면 UTF-8 MIME 파일명과 호환용 MIME encoded-word를 함께 기록하여 한글 이름이 공란이나 깨진 문자열로 표시되지 않게 합니다.
-- **`Check for Updates`**: 개발자 탭에서 현재 버전과 [공개 PL Tools 정식 릴리즈](https://github.com/KwangBeomPark/PLToolsPPTAddin-Releases/releases)를 비교합니다. 새 버전이 있으면 사용자 확인 후 `%LOCALAPPDATA%\PLToolsPPTAddin\Updates\v버전`에 `.ppam`을 다운로드하고, GitHub 릴리즈의 파일 크기와 SHA-256 digest를 모두 검증합니다. 실행 중인 애드인은 자동 교체하거나 실행하지 않습니다.
-- **새 버전 알림 배지 (`Daily Update Check`)**: 켜져 있으면(기본값) PowerPoint 시작 시 하루(날짜 기준) 한 번 백그라운드에서 최신 릴리즈를 확인합니다. 요청은 비동기로 보내 시작을 지연시키지 않으며, 새 버전이 있으면 홈 탭에 `Update vX.Y.Z` 버튼이 나타나고 개발자 탭 버튼 라벨이 `Update Available (vX.Y.Z)`로 바뀝니다. 배지는 확인 응답이 온 뒤 다음 PL Tools 리본 조작 시점에 갱신됩니다. 자동으로 다운로드하거나 설치하지 않으며, 개발자 탭의 `Daily Update Check`로 끌 수 있습니다. 확인 상태는 레지스트리가 아니라 `%LOCALAPPDATA%\PLToolsPPTAddin\update-check.ini`에 저장됩니다.
+- **`Check for Updates`**: 개발자 탭(또는 홈 탭 `Tools` 그룹 끝의 작은 `Check Updates` 버튼)에서 현재 버전과 [공개 PL Tools 정식 릴리즈](https://github.com/KwangBeomPark/03_vba_PPT_Addin/releases)를 비교합니다. 새 버전이 있으면 사용자 확인 후 `%LOCALAPPDATA%\PLToolsPPTAddin\Updates\v버전`에 `.ppam`을 다운로드하고, GitHub 릴리즈의 파일 크기와 SHA-256 digest를 모두 검증합니다. 실행 중인 애드인은 자동 교체하거나 실행하지 않습니다.
+- **새 버전 알림 (`Daily Update Check`)**: 켜져 있으면(기본값) PowerPoint 시작 시 하루(날짜 기준) 한 번 백그라운드에서 최신 릴리즈를 확인합니다. 요청은 비동기로 보내 시작을 지연시키지 않으며, 새 버전이 있으면 홈 탭 `Check Updates` 버튼 라벨이 `Update vX.Y.Z`로, 개발자 탭 버튼 라벨이 `Update Available (vX.Y.Z)`로 바뀝니다. 라벨은 확인 응답이 온 뒤 다음 PL Tools 리본 조작 시점에 갱신됩니다. 자동으로 다운로드하거나 설치하지 않으며, 개발자 탭의 `Daily Update Check`로 끌 수 있습니다. 확인 상태는 레지스트리가 아니라 `%LOCALAPPDATA%\PLToolsPPTAddin\update-check.ini`에 저장됩니다.
 
 ## 리본 배치
 
-- **홈 탭 오른쪽 끝**: `Email, Share (v1.5.5)`와 `Tools` 그룹을 배치합니다. 그룹 헤더에 현재 버전이 동적으로 노출되며, 슬라이드 범위, 설정, 본인 발송(`Send to me`), 슬라이드 복사(`Copy Slide`), 노트 기반 발송(`Send via Notes`), 폰트, 템플릿, 쪽번호 도구를 한곳에서 사용합니다.
+- **홈 탭 오른쪽 끝**: `Email, Share (v1.5.6)`와 `Tools` 그룹을 배치합니다. 그룹 헤더에 현재 버전이 동적으로 노출되며, 슬라이드 범위, 설정, 본인 발송(`Send to me`), 슬라이드 복사(`Copy Slide`), 노트 기반 발송(`Send via Notes`), 폰트, 템플릿, 쪽번호 도구를 한곳에서 사용합니다.
 - **개발자 탭**:
-  - **`PL Tools Settings (Current Version 1.5.5)`**: 그룹 헤더에서 현재 버전을 즉시 확인하며, 메일 도메인과 SMTP 서버 정보를 관리합니다.
+  - **`PL Tools Settings (Current Version 1.5.6)`**: 그룹 헤더에서 현재 버전을 즉시 확인하며, 메일 도메인과 SMTP 서버 정보를 관리합니다.
   - **`PL Tools Update`**: `Check for Updates`로 최신 릴리즈를 확인하고, `Daily Update Check`로 자동 확인을 켜고 끕니다.
 
 ### 키보드 단축 키(KeyTip)
@@ -138,7 +138,7 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
 | `Apply Font` | `Alt, H, Y F` | Current `C`, All `A`, Masters `M`, Font Settings `S` (Asian `A`, English `E`, From Selection `U`), Highlight Minus `D`, Highlight Up `U`, Highlight Color `H` |
 | `Template Tools` | `Alt, H, Y P` | Title `T`, Clear Below `B`, Title Settings `E` (Size `Z`, Color `C`, Divider Position `P`, Divider Weight `W`), Add Stamp `S`, Clear Stamp `R`, Stamp Settings `M` (Text `T`, Color `C`), Add Badge `A`, Badge Settings `G` (Background Color `B`, Font Color `F`, Shape `S`, Size `Z`, Style `Y`) |
 | `Page Numbers` | `Alt, H, Y B` | Skip First `K`, Format `F`, Whole `W`, Section `E`, Clear No. `C` |
-| `Update vX.Y.Z` (배지) | `Alt, H, Y U` | |
+| `Check Updates` / `Update vX.Y.Z` | `Alt, H, Y U` | |
 | 개발자 탭 기본 설정 | `Alt, L, Y D/S/P` | Email Domain `YD`, SMTP Server `YS`, SMTP Port `YP` |
 | 개발자 탭 업데이트 | `Alt, L, Y U/L` | Check for Updates `YU`, Daily Update Check `YL` |
 
@@ -182,7 +182,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 5. PowerPoint에서 매크로 실행을 허용합니다.
 6. VBA 편집기에서 `Debug > Compile VBAProject`를 실행합니다.
 7. 저장소 루트에서 `powershell -ExecutionPolicy Bypass -File scripts\Test-StaticChecks.ps1`를 실행해 정적 소스 검사를 수행합니다.
-8. 서명 전 `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_5_5.pptm`을 실행해 한글 첨부파일명 MIME 헤더를 확인합니다. 1.5.5에 디지털 서명을 적용하고 직접 설치한 뒤 `python scripts\test_page_numbers_live.py` 및 `python scripts\run_full_addin_live_test.py`를 실행해 전 기능 라이브 동작을 검증합니다.
+8. 서명 전 `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_5_6.pptm`을 실행해 한글 첨부파일명 MIME 헤더를 확인합니다. 1.5.6에 디지털 서명을 적용하고 직접 설치한 뒤 `python scripts\test_page_numbers_live.py` 및 `python scripts\run_full_addin_live_test.py`를 실행해 전 기능 라이브 동작을 검증합니다.
 
 ### Excel VBA를 이용한 내부 배포
 
@@ -209,7 +209,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 - `src/vba/Mod05_Settings.bas`: 사용자 설정 저장·검증(`PL_Suite` 레지스트리)과 옛 `PLToolsPPTAddin\Settings` 값의 1회 이전
 - `src/vba/Mod06_AutoConfig.bas`: 민감하지 않은 최초 기본값 초기화
 - `src/vba/Mod07_NotesEmail.bas`: 슬라이드 노트의 `[PL_TOOLS_EMAIL]` 파싱과 전송
-- `src/vba/Mod08_Update.bas`: 공개 릴리즈 버전 확인, Semantic Version 비교, 검증된 업데이트 다운로드, 하루 1회 백그라운드 확인과 알림 배지
+- `src/vba/Mod08_Update.bas`: 공개 릴리즈 버전 확인, Semantic Version 비교, 검증된 업데이트 다운로드, 하루 1회 백그라운드 확인과 홈 탭 `Update vX.Y.Z` 라벨
 - `src/vba/Mod_RibbonState.bas`: RibbonX 콜백과 실제 기능 연결
 - `assets/manual.ko.png` / `assets/manual.en.png`: README 사용 흐름 인포그래픽
 - `release/`: 로컬 빌드·서명·패키징 산출물 폴더 (저장소에 넣지 않음. 서명한 설치 파일은 GitHub Releases에 게시)
@@ -227,7 +227,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 - `Clear Content Below Divider`가 PL Tools 구분선 없는 슬라이드를 건너뛰고, 백업 복사본을 만든 뒤 확인된 직접 슬라이드 도형만 삭제하는지 확인합니다.
 - `scripts\Test-StaticChecks.ps1`, `scripts\test_unicode_attachment_live.py`, `scripts\test_page_numbers_live.py`를 실행한 뒤 위의 PowerPoint 내부 컴파일·버튼 검사를 수행합니다.
 - `python scripts\test_badge_ribbon_live.py`(필요하면 `--ppam <서명한 ppam>`)를 실행합니다. 마우스를 슬라이드 위에 둔 채 실제 리본(Alt, H, Y, P, 방향키, Enter)으로 `Template Tools > Add Badge`를 눌러 번호표 1, 2가 마우스 자리에 생기는지 확인합니다. 매크로를 직접 부르는 시험은 리본 콜백을 거치지 않아, 1.5.4는 버튼이 동작하지 않는데도 통과했습니다. 키 입력을 보내므로 다른 사람이 PC를 쓰지 않을 때만 실행합니다.
-- 리본 아이콘과 KeyTip은 `scripts\Test-Icons.ps1`(모든 `imageMso`가 실제 Office 아이콘인지)과 `scripts\Test-RibbonKeytips.ps1`(Office가 실제로 할당한 KeyTip, 읽기 전용)으로 확인합니다. 작업 결과 표시, 실행 취소, 슬라이드 복사, 업데이트 배지는 `python scripts\test_ux_features_live.py`로 확인합니다. 키 입력까지 검사하는 `--keys` 옵션은 PowerPoint를 앞으로 가져와 키를 보내므로 다른 작업을 하지 않는 PC에서만 사용합니다.
+- 리본 아이콘과 KeyTip은 `scripts\Test-Icons.ps1`(모든 `imageMso`가 실제 Office 아이콘인지)과 `scripts\Test-RibbonKeytips.ps1`(Office가 실제로 할당한 KeyTip, 읽기 전용)으로 확인합니다. 작업 결과 표시, 실행 취소, 슬라이드 복사, 홈 탭 업데이트 버튼 라벨은 `python scripts\test_ux_features_live.py`로 확인합니다. 키 입력까지 검사하는 `--keys` 옵션은 PowerPoint를 앞으로 가져와 키를 보내므로 다른 작업을 하지 않는 PC에서만 사용합니다.
 
 ## 알려진 제한사항
 

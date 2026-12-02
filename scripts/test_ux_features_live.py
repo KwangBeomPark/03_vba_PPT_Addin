@@ -5,7 +5,7 @@ Live verification for the v1.3 UX features of PL Tools:
   2. one Ctrl+Z per command (Application.Run path; with --keys also a real ribbon click)
   3. with --keys only: keytips drive the ribbon (Alt, H, Y F, D and Alt, H, Y C)
   4. Copy Slide as PNG places CF_BITMAP and the registered PNG format
-  5. update badge state and the asynchronous daily check (start-up path)
+  5. Home-tab update label state and the asynchronous daily check (start-up path)
 
 Icons are verified by scripts/Test-Icons.ps1 and keytip assignment, read-only,
 by scripts/Test-RibbonKeytips.ps1. Use --keys only while nobody else is using
@@ -416,8 +416,8 @@ def session_ui(ppt, run):
 
 
 def session_badge_disabled(ppt, run):
-    print("\n[5] Update badge and daily check")
-    record("Cached newer version shows the badge", bool(run("Update_IsNewerVersionKnown")),
+    print("\n[5] Home-tab update label and daily check")
+    record("Cached newer version is named on the Home-tab update button", bool(run("Update_IsNewerVersionKnown")),
            f"known={run('Update_GetKnownLatestVersion')}")
     record("Automatic check reads as disabled", run("Update_GetAutoCheckEnabled") is False, "AutoCheck=False seeded")
     time.sleep(6)

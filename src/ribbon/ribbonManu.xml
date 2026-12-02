@@ -161,8 +161,8 @@
              <menuSeparator id="sepPageNumberClear" />
              <button id="btnClearFooterNumbers" label="Page No. : Clear" imageMso="Delete" keytip="C" supertip="Saves the current presentation, then removes all PL Tools page-number shapes and recognizable bottom-center manual page numbers." onAction="OnAction_Template" />
           </menu>
-          <!-- Update badge: visible only while a newer published release is known. -->
-          <button id="btnUpdateAvailable" getLabel="GetLabel_UpdateBadge" getVisible="GetVisible_UpdateBadge" imageMso="Info" keytip="YU" size="normal" supertip="A newer PL Tools release is available. Click to review it and download a verified copy. Nothing is installed automatically." onAction="OnAction_CheckForUpdates" />
+          <!-- Always shown. Reads Update vX.Y.Z while a newer published release is known. -->
+          <button id="btnHomeCheckForUpdates" getLabel="GetLabel_HomeUpdate" imageMso="Info" keytip="YU" size="normal" supertip="Checks the public PL Tools release channel for a newer version and, if there is one, downloads a verified copy. Nothing is installed automatically. When a newer version is already known, this button reads Update vX.Y.Z." onAction="OnAction_CheckForUpdates" />
         </group>
       </tab>
       <tab idMso="TabDeveloper">
@@ -173,7 +173,7 @@
         </group>
         <group id="grpPLToolsUpdate" label="PL Tools Update">
           <button id="btnCheckForUpdates" getLabel="GetLabel_CheckForUpdates" size="large" imageMso="RefreshAll" keytip="YU" onAction="OnAction_CheckForUpdates" supertip="Checks the public PL Tools release channel, compares semantic versions, and downloads a verified update without installing it."/>
-          <toggleButton id="tglAutoUpdateCheck" label="Daily Update Check" size="large" imageMso="CalendarInsert" keytip="YL" getPressed="GetPressed_AutoUpdateCheck" onAction="OnAction_AutoUpdateCheck" supertip="When on, PL Tools checks the public release channel in the background at most once a day and shows an update badge on the Home tab. Nothing is downloaded or installed automatically."/>        </group>
+          <toggleButton id="tglAutoUpdateCheck" label="Daily Update Check" size="large" imageMso="CalendarInsert" keytip="YL" getPressed="GetPressed_AutoUpdateCheck" onAction="OnAction_AutoUpdateCheck" supertip="When on, PL Tools checks the public release channel in the background at most once a day and, when a newer version exists, the Home tab update button reads Update vX.Y.Z. Nothing is downloaded or installed automatically."/>        </group>
       </tab>
     </tabs>
   </ribbon>

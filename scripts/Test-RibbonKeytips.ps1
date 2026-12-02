@@ -30,6 +30,23 @@ foreach ($node in $ribbonXml.SelectNodes("//*[local-name()='tab'][@idMso='TabHom
     }
 }
 
+# Controls whose label comes from a callback, with every name that callback can
+# return (regular expressions). A new getLabel control must be added here.
+$dynamicLabelPatterns = @{
+    'GetLabel_HomeUpdate' = '^(?:Check Updates|Update v\d+\.\d+\.\d+)$'
+}
+$dynamicExpected = New-Object System.Collections.Generic.List[object]
+$setupFailures = New-Object System.Collections.Generic.List[string]
+foreach ($node in $ribbonXml.SelectNodes("//*[local-name()='tab'][@idMso='TabHome']//*[@keytip][@getLabel]")) {
+    if ($null -ne $node.SelectSingleNode("ancestor::*[local-name()='menu' or local-name()='dynamicMenu']")) { continue }
+    $callback = $node.Attributes['getLabel'].Value
+    if (-not $dynamicLabelPatterns.ContainsKey($callback)) {
+        $setupFailures.Add("Home-tab control '$($node.Attributes['id'].Value)' uses getLabel '$callback', which has no label pattern in this script.")
+        continue
+    }
+    $dynamicExpected.Add([pscustomobject]@{ Id = $node.Attributes['id'].Value; Pattern = $dynamicLabelPatterns[$callback]; Keytip = $node.Attributes['keytip'].Value })
+}
+
 if (Get-Process -Name POWERPNT -ErrorAction SilentlyContinue) {
     throw 'PowerPoint is running; close it before running this test.'
 }
@@ -40,6 +57,7 @@ Add-Type -AssemblyName UIAutomationTypes
 $ppt = $null
 $pres = $null
 $failures = New-Object System.Collections.Generic.List[string]
+foreach ($message in $setupFailures) { $failures.Add($message) }
 try {
     $ppt = New-Object -ComObject PowerPoint.Application
     $ppt.Visible = -1
@@ -83,6 +101,27 @@ try {
         else {
             Write-Host ("  [CHANGED] {0,-20} expected {1}, Office shows '{2}'" -f $label, $want, $accessKey) -ForegroundColor Red
             $failures.Add("Keytip for '$label' is '$accessKey', expected Alt, H, $($want.ToCharArray() -join ' ').")
+        }
+    }
+
+    # Callback labels: find the one control whose name matches the pattern.
+    $buttonCondition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+    $buttons = $frame.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+    foreach ($entry in $dynamicExpected) {
+        $matched = @($buttons | Where-Object { $_.Current.Name -match $entry.Pattern })
+        if ($matched.Count -ne 1) {
+            Write-Host ("  [MISSING] {0,-20} expected {1} ({2} matches)" -f $entry.Id, $entry.Keytip, $matched.Count) -ForegroundColor Red
+            $failures.Add("Ribbon control '$($entry.Id)' was found $($matched.Count) times on the Home tab; expected once.")
+            continue
+        }
+        $accessKey = $matched[0].Current.AccessKey
+        $assigned = ((($accessKey -split ',') | Select-Object -Skip 2) -join '') -replace '\s', ''
+        if ($assigned -eq $entry.Keytip) {
+            Write-Host ("  [OK]      {0,-20} {1,-4} ({2}, '{3}')" -f $entry.Id, $entry.Keytip, $accessKey, $matched[0].Current.Name) -ForegroundColor Green
+        }
+        else {
+            Write-Host ("  [CHANGED] {0,-20} expected {1}, Office shows '{2}'" -f $entry.Id, $entry.Keytip, $accessKey) -ForegroundColor Red
+            $failures.Add("Keytip for '$($entry.Id)' is '$accessKey', expected Alt, H, $($entry.Keytip.ToCharArray() -join ' ').")
         }
     }
 }

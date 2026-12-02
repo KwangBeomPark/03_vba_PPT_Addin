@@ -11,7 +11,7 @@ the mouse pointer and that the new badge is selected.
 
 Usage (PowerPoint closed, nobody else using the PC: it brings PowerPoint to the
 front and sends keystrokes):
-    python scripts/test_badge_ribbon_live.py [--ppam release\\PLToolsPPTAddin-v1.5.5.ppam]
+    python scripts/test_badge_ribbon_live.py [--ppam release\\PLToolsPPTAddin-v1.5.6.ppam]
 Default: the newest release\\PLToolsPPTAddin_v<x_y_z>.ppam.
 
 The add-in is loaded for this session under a scratch name

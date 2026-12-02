@@ -110,17 +110,17 @@ SMTP server, SMTP port, and sender domain remain environment settings in the Pow
 
 - **`Export Images`**: Saves visible slides as PNG files in a new timestamped subfolder for every run under `Documents\PPT_ImageExport`, then opens that folder. Unicode and Korean presentation titles are preserved safely, and the ribbon `Slides` range (`g_sSlideNumbers`) and slide width settings are honored. ESC key safely cancels long exports.
 - **`Copy Slide`**: Copies the slide you are viewing to the clipboard as a PNG or JPG image. Width (Slide Width, default 1000 px), outline, and PNG/JPG format all follow the Home tab Settings, the same width `Send to me` and `Export Images` use. Ready to paste into Teams, email, or documents.
-- **Developer tab settings (`PL Tools Settings`)**: Stores the email domain, SMTP server, and SMTP port per Windows user (fonts and the stamp text are set in the Home tab menus). `Send to me` mails the sender only. The group header dynamically displays the installed version (e.g. `Current Version 1.5.5`).
+- **Developer tab settings (`PL Tools Settings`)**: Stores the email domain, SMTP server, and SMTP port per Windows user (fonts and the stamp text are set in the Home tab menus). `Send to me` mails the sender only. The group header dynamically displays the installed version (e.g. `Current Version 1.5.6`).
 - **Multi-language Unicode Support (`PL_MsgBox`)**: Employs an underlying Win32 `MessageBoxW` engine so Korean/special characters render clearly without mojibake on English, Polish, and non-Korean Windows and Office editions. Safely handles line breaks and long text in the pre-send confirmation dialog (`Confirm Send via Notes`).
 - **Unicode attachment names**: `Send to me` and `Send via Notes` write UTF-8 MIME parameters for attached PowerPoint files, preserving Korean file names in compatible mail clients while retaining a legacy-client compatibility value.
-- **`Check for Updates`**: Compares the installed version with the [public PL Tools production release](https://github.com/KwangBeomPark/PLToolsPPTAddin-Releases/releases). With user confirmation, it downloads the `.ppam` to `%LOCALAPPDATA%\PLToolsPPTAddin\Updates\vVERSION` and verifies both the release asset size and SHA-256 digest. It never replaces or executes the loaded add-in automatically.
-- **Update badge (`Daily Update Check`)**: When on (the default), PL Tools checks the latest release in the background at most once per calendar day when PowerPoint starts. The request is asynchronous, so start-up is not delayed. If a newer version exists, an `Update vX.Y.Z` button appears on the Home tab and the Developer tab button reads `Update Available (vX.Y.Z)`; the badge refreshes at the next PL Tools ribbon interaction after the answer arrives. Nothing is downloaded or installed automatically, and `Daily Update Check` on the Developer tab turns it off. The check state is stored in `%LOCALAPPDATA%\PLToolsPPTAddin\update-check.ini`, not in the registry.
+- **`Check for Updates`** (Developer tab; also the small `Check Updates` button at the end of the Home tab's `Tools` group): Compares the installed version with the [public PL Tools production release](https://github.com/KwangBeomPark/03_vba_PPT_Addin/releases). With user confirmation, it downloads the `.ppam` to `%LOCALAPPDATA%\PLToolsPPTAddin\Updates\vVERSION` and verifies both the release asset size and SHA-256 digest. It never replaces or executes the loaded add-in automatically.
+- **New-version notice (`Daily Update Check`)**: When on (the default), PL Tools checks the latest release in the background at most once per calendar day when PowerPoint starts. The request is asynchronous, so start-up is not delayed. If a newer version exists, the Home tab `Check Updates` button reads `Update vX.Y.Z` and the Developer tab button reads `Update Available (vX.Y.Z)`; the label refreshes at the next PL Tools ribbon interaction after the answer arrives. Nothing is downloaded or installed automatically, and `Daily Update Check` on the Developer tab turns it off. The check state is stored in `%LOCALAPPDATA%\PLToolsPPTAddin\update-check.ini`, not in the registry.
 
 ## Ribbon Placement
 
-- **Far right of the Home tab**: `Email, Share (v1.5.5)` and `Tools` groups contain slide selection, settings, sending (`Send to me`), slide copy (`Copy Slide`), notes-based sending (`Send via Notes`), font, template, and page number tools.
+- **Far right of the Home tab**: `Email, Share (v1.5.6)` and `Tools` groups contain slide selection, settings, sending (`Send to me`), slide copy (`Copy Slide`), notes-based sending (`Send via Notes`), font, template, and page number tools.
 - **Developer tab**:
-  - **`PL Tools Settings (Current Version 1.5.5)`**: Shows the installed version in the group header while managing the email connection settings.
+  - **`PL Tools Settings (Current Version 1.5.6)`**: Shows the installed version in the group header while managing the email connection settings.
   - **`PL Tools Update`**: Houses `Check for Updates` and the `Daily Update Check` toggle.
 
 ### Keyboard Access (KeyTips)
@@ -138,7 +138,7 @@ Press `Alt` to show KeyTips. On the Home tab (`Alt, H`), PL Tools controls start
 | `Apply Font` | `Alt, H, Y F` | Current `C`, All `A`, Masters `M`, Font Settings `S` (Asian `A`, English `E`, From Selection `U`), Highlight Minus `D`, Highlight Up `U`, Highlight Color `H` |
 | `Template Tools` | `Alt, H, Y P` | Title `T`, Clear Below `B`, Title Settings `E` (Size `Z`, Color `C`, Divider Position `P`, Divider Weight `W`), Add Stamp `S`, Clear Stamp `R`, Stamp Settings `M` (Text `T`, Color `C`), Add Badge `A`, Badge Settings `G` (Background Color `B`, Font Color `F`, Shape `S`, Size `Z`, Style `Y`) |
 | `Page Numbers` | `Alt, H, Y B` | Skip First `K`, Format `F`, Whole `W`, Section `E`, Clear No. `C` |
-| `Update vX.Y.Z` (badge) | `Alt, H, Y U` | |
+| `Check Updates` / `Update vX.Y.Z` | `Alt, H, Y U` | |
 | Developer Tab Basic Settings | `Alt, L, Y D/S/P` | Email Domain `YD`, SMTP Server `YS`, SMTP Port `YP` |
 | Developer Tab Update | `Alt, L, Y U/L` | Check Updates `YU`, Daily Check `YL` |
 
@@ -182,7 +182,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 5. Enable macros in PowerPoint.
 6. Run `Debug > Compile VBAProject` in the VBA editor.
 7. Run `powershell -ExecutionPolicy Bypass -File scripts\Test-StaticChecks.ps1` from the repository root for static source checks.
-8. Before signing, run `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_5_5.pptm` to verify Korean attachment-name MIME headers. After manually signing and installing version 1.5.5, run `python scripts\test_page_numbers_live.py` and `python scripts\run_full_addin_live_test.py` to verify full live add-in functionality.
+8. Before signing, run `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_5_6.pptm` to verify Korean attachment-name MIME headers. After manually signing and installing version 1.5.6, run `python scripts\test_page_numbers_live.py` and `python scripts\run_full_addin_live_test.py` to verify full live add-in functionality.
 
 ### Internal Deployment with Excel VBA
 
@@ -209,7 +209,7 @@ Email sending uses an unauthenticated, non-SSL SMTP server by design. Verify org
 - `src/vba/Mod05_Settings.bas`: User setting storage and validation (`PL_Suite` registry) and the one-time move of old `PLToolsPPTAddin\Settings` values
 - `src/vba/Mod06_AutoConfig.bas`: Non-sensitive first-load defaults
 - `src/vba/Mod07_NotesEmail.bas`: Slide-note `[PL_TOOLS_EMAIL]` parsing and sending
-- `src/vba/Mod08_Update.bas`: Public release check, semantic-version comparison, verified update download, and the daily background check behind the update badge
+- `src/vba/Mod08_Update.bas`: Public release check, semantic-version comparison, verified update download, and the daily background check behind the Home tab `Update vX.Y.Z` label
 - `src/vba/Mod_RibbonState.bas`: RibbonX callbacks and feature routing
 - `assets/manual.ko.png` / `assets/manual.en.png`: README usage infographics
 - `release/`: Local build, signing and packaging output (not tracked; signed installers are published on GitHub Releases)
@@ -227,7 +227,7 @@ Email sending uses an unauthenticated, non-SSL SMTP server by design. Verify org
 - Confirm `Clear Content Below Divider` skips slides without a PL Tools divider, creates a backup copy, and removes only the confirmed direct slide shapes.
 - Run `scripts\Test-StaticChecks.ps1`, `scripts\test_unicode_attachment_live.py`, and `scripts\test_page_numbers_live.py`; then run the PowerPoint-only compile and button checks above.
 - Run `python scripts\test_badge_ribbon_live.py` (optionally `--ppam <signed ppam>`): it presses `Template Tools > Add Badge` through the real ribbon (Alt, H, Y, P, arrow keys, Enter) with the mouse over the slide and checks badges 1 and 2 appear at the pointer. Tests that run a macro directly skip the ribbon callback; 1.5.4 passed them while the button did nothing. It sends keystrokes, so run it only while nobody else uses the PC.
-- Verify ribbon icons and KeyTips with `scripts\Test-Icons.ps1` (every `imageMso` names a real Office icon) and `scripts\Test-RibbonKeytips.ps1` (the KeyTips Office actually assigned; read-only). Verify result feedback, undo, slide copy, and the update badge with `python scripts\test_ux_features_live.py`. Its `--keys` option brings PowerPoint to the front and sends keystrokes, so use it only on a PC nobody else is using.
+- Verify ribbon icons and KeyTips with `scripts\Test-Icons.ps1` (every `imageMso` names a real Office icon) and `scripts\Test-RibbonKeytips.ps1` (the KeyTips Office actually assigned; read-only). Verify result feedback, undo, slide copy, and the Home-tab update button label with `python scripts\test_ux_features_live.py`. Its `--keys` option brings PowerPoint to the front and sends keystrokes, so use it only on a PC nobody else is using.
 
 ## Known Limitations
 

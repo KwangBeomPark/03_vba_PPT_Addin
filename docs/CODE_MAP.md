@@ -62,7 +62,7 @@
 - `scripts/Test-StaticChecks.ps1`: RibbonX XML·콜백 연결·안전장치의 정적 검사를 수행한다. `imageMso` 중복, KeyTip 누락/형식/범위 내 접두어 충돌, 명령별 `PL_BeginUndoEntry` 호출 위치(첫 변경 이전), 결과 피드백, 백그라운드 업데이트 확인의 비동기·무다운로드·레지스트리 미사용도 검사한다.
 - `scripts/Test-Icons.ps1`: 리본 XML과 동적 메뉴의 모든 `imageMso`가 실제 Office 아이콘인지 PowerPoint `GetImageMso`로 확인한다(`E_INVALIDARG` = 없는 이름). 잘못된 이름은 오류 없이 빈 아이콘으로 표시되므로 이 검사로만 잡힌다.
 - `scripts/Test-RibbonKeytips.ps1`: PowerPoint를 띄워 UI Automation `AccessKey`로 홈 탭 컨트롤에 Office가 실제 할당한 KeyTip을 읽어 XML과 비교한다. 키 입력·포커스 변경 없이 읽기 전용으로 동작한다. 다른 PL Tools 버전이 함께 로드되면 KeyTip이 재할당되므로 단일 로드 여부도 확인한다.
-- `scripts/test_ux_features_live.py`: 결과 라벨 문구, 실행 취소 1회 복구, 슬라이드 PNG 클립보드 형식, 업데이트 배지(캐시/비활성/시작 시 비동기 확인)를 라이브 검증한다. `--keys`는 PowerPoint를 앞으로 가져와 키를 보내므로 사용자가 PC를 쓰지 않을 때만 사용한다. 대화상자 자동 닫기는 `POWERPNT.EXE` 소유 창에만 적용한다.
+- `scripts/test_ux_features_live.py`: 결과 라벨 문구, 실행 취소 1회 복구, 슬라이드 PNG 클립보드 형식, 홈 탭 업데이트 버튼 라벨(캐시/비활성/시작 시 비동기 확인)를 라이브 검증한다. `--keys`는 PowerPoint를 앞으로 가져와 키를 보내므로 사용자가 PC를 쓰지 않을 때만 사용한다. 대화상자 자동 닫기는 `POWERPNT.EXE` 소유 창에만 적용한다.
 - `scripts/Build-TestDeck.py`: 공식 11슬라이드 4섹션 품질 검증용 프레젠테이션(실행 시 임시 생성)을 자동 빌드한다.
 - `scripts/test_page_numbers_live.py`: 설치된 추가 기능을 PowerPoint에서 직접 호출해 첫 N장 제외, 일반 섹션, 분리·연속 부록 구간, Whole Slides 재계산을 검증한다.
 - `scripts/run_full_addin_live_test.py`: 샘플 덱을 대상으로 전체 비-이메일 기능(제목선, 스탬프, 쪽번호, 폰트, 수치색상, 이미지 내보내기, 레지스트리 동기화)을 원클릭으로 일괄 자동 검증한다.
@@ -129,9 +129,9 @@
 - 버튼/메뉴: `OnAction_SendSlides`, `OnAction_SendViaNotes`, `GetContent_SendViaNotes`, `GetLabel_SettingsGroup`, `GetSupertip_FontBtn`, `OnAction_ApplyFont`, `OnAction_ApplyFontCurrentSlide`, `OnAction_ApplyFontMasters`, `OnAction_RedSelectedMinus`, `OnAction_RedSelectedUp`, `OnAction_ImgSave`, `OnAction_Template`, `GetLabel_SkipFirstSlides`, `GetPressed_SkipFirstSlides`, `OnAction_SkipFirstSlides`, `OnAction_SkipFirstSlidesCustom`
 - `mnuApplyFont` 리본 메뉴는 `Current Slide Only`, `All Slides`, `Slide Masters & Layouts`, 구분선, `Red Selected: Minus (-, Δ, ↓)`, `Red Selected: Up (↑)` 버튼으로 구성되며, 완료 팝업 없이 결과를 `lblToolStatus` 라벨에 표시한다(`m_lFontTextCount`, `m_lRecolorCount` 카운터).
 - `Red Selected: Minus (-, Δ, ↓)`는 선택된 글상자, 도형, 표, 그룹 내에서 마이너스(`-`, `−`), 델타/삼각형(`Δ`, `△`, `▲`, `▼`) 수치나 하향 화살표(`↓`) 수치 단어를 정규식으로 탐색하여 설정된 `RedHighlightColor` (기본 `#DC3232`) 빨간색으로 변경한다. 표 셀 안의 커서만 있으면 표 전체에 적용한다.
-- 결과/배지/복사 콜백: `GetLabel_ToolStatus`, `GetVisible_ToolStatus`(라벨은 결과가 생기기 전까지 숨김), `OnAction_CopySlidePng`, `GetVisible_UpdateBadge`, `GetLabel_UpdateBadge`(홈 탭 `btnUpdateAvailable`, 라벨 `Update vX.Y.Z`, 클릭 시 `OnAction_CheckForUpdates`), `GetLabel_CheckForUpdates`(개발자 탭 버튼 라벨), `GetPressed_AutoUpdateCheck`, `OnAction_AutoUpdateCheck`(`tglAutoUpdateCheck`), `RibbonState_InvalidateUpdateBadge`, `GetLabel_EmailGroup`(홈 탭 `grpEmail` 라벨을 `Email, Share (v" & PL_TOOLS_VERSION & ")"`로 동적 표시, `grpTools`는 정적 라벨 `Tools`).
+- 결과/배지/복사 콜백: `GetLabel_ToolStatus`, `GetVisible_ToolStatus`(라벨은 결과가 생기기 전까지 숨김), `OnAction_CopySlidePng`, `GetLabel_HomeUpdate`(홈 탭 `btnHomeCheckForUpdates`, 항상 보임, 새 버전을 알면 `Update vX.Y.Z` 아니면 `Check Updates`, 클릭 시 `OnAction_CheckForUpdates`), `GetLabel_CheckForUpdates`(개발자 탭 버튼 라벨), `GetPressed_AutoUpdateCheck`, `OnAction_AutoUpdateCheck`(`tglAutoUpdateCheck`), `RibbonState_InvalidateUpdateBadge`, `GetLabel_EmailGroup`(홈 탭 `grpEmail` 라벨을 `Email, Share (v" & PL_TOOLS_VERSION & ")"`로 동적 표시, `grpTools`는 정적 라벨 `Tools`).
 - 개발자 탭 템플릿 설정 콜백: `GetText_TemplateSettings`, `OnChange_TemplateSettings` (`grpPLToolsTemplateSettings` 하위 `txtDividerTop`, `txtDividerWeight`, `txtDividerColor`, `txtTitleFontSize`, `txtRedHighlightColor`, `txtPageNumberFormat`, `txtExportImagePath` 입력 컨트롤).
-- KeyTip: 모든 대화형 컨트롤에 `keytip`을 지정한다. 홈 탭 최상위는 PowerPoint 기본 KeyTip과 겹치지 않게 `Y` 접두어(`YM` Send to me, `YO` Settings, `YN` Slides, `YC` Copy Slide as PNG, `YE` Export Images, `YV` Send via Notes, `YF` Apply Font, `YP` Template Tools, `YB` Page Numbers, `YU` 업데이트 배지), 메뉴 안은 한 글자, 동적 Send via Notes 버튼은 `1`~`3`. 개발자 탭은 `YK/YE/YD/YA/YS/YP/YI` 기본 설정 입력, `YT/YW/YC/YF/YH/YN/YX/YM` 템플릿 설정 입력, `YU` Check for Updates, `YL` Daily Update Check.
+- KeyTip: 모든 대화형 컨트롤에 `keytip`을 지정한다. 홈 탭 최상위는 PowerPoint 기본 KeyTip과 겹치지 않게 `Y` 접두어(`YM` Send to me, `YO` Settings, `YN` Slides, `YC` Copy Slide as PNG, `YE` Export Images, `YV` Send via Notes, `YF` Apply Font, `YP` Template Tools, `YB` Page Numbers, `YU` 홈 탭 업데이트 버튼), 메뉴 안은 한 글자, 동적 Send via Notes 버튼은 `1`~`3`. 개발자 탭은 `YK/YE/YD/YA/YS/YP/YI` 기본 설정 입력, `YT/YW/YC/YF/YH/YN/YX/YM` 템플릿 설정 입력, `YU` Check for Updates, `YL` Daily Update Check.
 - 아이콘: 리본 전체에서 `imageMso`를 중복 사용하지 않는다. 1.3.0에서 존재하지 않는 이름이라 빈 아이콘으로 보이던 `SlideMasterView`(→ `ThemeFontsGallery`)와 `FilePageSetup`(→ `NumberingGallery`)을 교체했고, 1.4.0에서 쪽번호 전용 메뉴 `mnuPageNumbers`에 유효한 `HeaderFooterInsert`를 적용했다.
 - `Red Selected: Up (↑)`는 선택된 글상자, 도형, 표, 그룹 내에서 상향 화살표(`↑`) 수치 단어만 정규식으로 탐색하여 설정된 `RedHighlightColor` (기본 `#DC3232`) 빨간색으로 변경한다. (일반 `+` 제외)
 - `btnSendViaNotes` 리본 메뉴의 버튼들(`btnSendViaNotes1`~`3`)은 `NotesEmail_GetDynamicLabel` 콜백을 통해 동적으로 레이블을 표시한다. 슬라이드 노트를 검사하여 설정이 없으면 `N. SetUpNote`, 설정이 있으면 `N. [Mail태그명]`(또는 `N. Send`)을 표시하며 최대 32자(한글 보존)로 제한한다.
@@ -169,7 +169,7 @@
 - PowerPoint 섹션명 판별은 현재 `유첨` 또는 `App` 시작 문자열 기준이다.
 - `Clear Footer Numbers`는 제한된 위치/텍스트 패턴 조건을 사용하지만, 사용자가 의도적으로 하단 중앙에 짧은 번호형 텍스트를 둔 경우 삭제될 수 있다. 실행 전 저장된 현재 버전으로 복구할 수 있게 먼저 저장한다.
 - `Debug > Compile VBAProject`와 실제 리본 클릭 테스트는 PowerPoint 내부에서 수동으로 확인해야 한다.
-- VBA에는 타이머가 없어 업데이트 배지는 비동기 응답이 도착한 뒤 다음 PL Tools 리본 콜백(메뉴 열기, 입력 등) 시점에 표시된다. 오프라인·프록시 차단 시에는 조용히 포기하고 다음 시작 때 다시 확인한다.
+- VBA에는 타이머가 없어 홈 탭 업데이트 버튼의 `Update vX.Y.Z` 라벨은 비동기 응답이 도착한 뒤 다음 PL Tools 리본 콜백(메뉴 열기, 입력 등) 시점에 표시된다. 오프라인·프록시 차단 시에는 조용히 포기하고 다음 시작 때 다시 확인한다.
 - 여러 PL Tools 버전이 동시에 로드되면 리본이 중복되고 KeyTip이 Office에 의해 재할당된다. 새 빌드 후에는 `Register-Addin.ps1`로 단일 버전만 자동 로드되게 한다.
 - 리본에는 결과 라벨이 없다(2026-11-21에 `lblToolStatus`를 제거했다. 결과 문구 길이에 따라 Tools 그룹이 넓어졌기 때문이다). `PL_ReportResult`/`PL_UpdateStatusBar`는 결과를 내부 문자열(`RibbonState_GetToolStatus`)에만 기록하며, 이 문자열은 라이브 시험이 읽는다. 사용자에게 알려야 하는 결과는 `PL_MsgBox`로 띄운다.
 

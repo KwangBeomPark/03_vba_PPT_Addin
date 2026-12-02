@@ -1,10 +1,10 @@
 Attribute VB_Name = "Mod08_Update"
 Option Explicit
 
-Public Const PL_TOOLS_VERSION As String = "1.5.5"
+Public Const PL_TOOLS_VERSION As String = "1.5.6"
 
 Private Const cUPDATE_OWNER As String = "KwangBeomPark"
-Private Const cUPDATE_REPOSITORY As String = "PLToolsPPTAddin-Releases"
+Private Const cUPDATE_REPOSITORY As String = "03_vba_PPT_Addin"
 Private Const cASSET_PREFIX As String = "PLToolsPPTAddin-v"
 Private Const cASSET_EXTENSION As String = ".ppam"
 Private Const cAPI_VERSION As String = "2026-03-10"
@@ -75,7 +75,7 @@ Private Function Update_LatestReleaseApiUrl() As String
 End Function
 
 ' =====================================================================
-' Background daily check (badge only - never downloads or prompts)
+' Background daily check (Home-tab update label only - never downloads or prompts)
 ' =====================================================================
 
 ' Starts an asynchronous latest-release request when automatic checks are on
@@ -123,12 +123,14 @@ Public Function Update_PollBackgroundCheck() As Boolean
     Set m_backgroundHttp = Nothing
 
     If CLng(http.Status) = 200 Then
-        Dim latestTag As String
-        Dim latestVersion As String
-        If Update_JsonTryGetString(CStr(http.ResponseText), "tag_name", 1, latestTag) Then
-            latestVersion = Update_NormalizeVersion(latestTag)
-            If latestVersion <> "" Then m_sKnownLatestVersion = latestVersion
-        End If
+        ' A latest release whose tag cannot be used clears the Home-tab update
+        ' label rather than leaving an older known version (that Check for
+        ' Updates would then reject) on display.
+        m_sKnownLatestVersion = Update_GetReleaseTagVersion(CStr(http.ResponseText))
+    ElseIf CLng(http.Status) = 404 Then
+        ' No published release any more: stop naming a version that a click
+        ' would then report as missing. 403/429 keep the known version.
+        m_sKnownLatestVersion = ""
     End If
 
     ' Any HTTP answer, including 403/404, counts as today's check so a
@@ -173,7 +175,7 @@ Public Sub Update_SetAutoCheckEnabled(ByVal enabled As Boolean)
     Update_SaveState
 End Sub
 
-' Keeps the badge consistent with an explicit Check for Updates result.
+' Keeps the Home-tab update label consistent with an explicit Check for Updates result.
 Private Sub Update_RecordCheckResult(ByVal latestVersion As String)
     Update_LoadState
     m_sKnownLatestVersion = latestVersion
@@ -308,6 +310,7 @@ Public Sub Update_CheckForLatestRelease()
         Case 200
             ' Continue below.
         Case 404
+            Call Update_RecordCheckResult("")
             PL_MsgBox "No published update release is available yet." & vbCrLf & vbCrLf & _
                    "Update channel:" & vbCrLf & releasePageUrl, _
                    vbInformation, "PL Tools Update"
@@ -326,18 +329,14 @@ Public Sub Update_CheckForLatestRelease()
     Dim responseJson As String
     responseJson = CStr(http.ResponseText)
 
-    Dim latestTag As String
     Dim latestVersion As String
-    If Not Update_JsonTryGetString(responseJson, "tag_name", 1, latestTag) Then
-        Err.Raise vbObjectError + 810, cRoutine, "The release response has no tag_name."
-    End If
-    latestVersion = Update_NormalizeVersion(latestTag)
+    latestVersion = Update_GetReleaseTagVersion(responseJson)
+    ' Record even an unusable tag (as "") so the Home-tab label matches this result.
+    Call Update_RecordCheckResult(latestVersion)
     If latestVersion = "" Then
         Err.Raise vbObjectError + 811, cRoutine, _
-                  "The latest release tag must use the form vMAJOR.MINOR.PATCH."
+                  "The latest release has no tag_name of the form vMAJOR.MINOR.PATCH."
     End If
-
-    Call Update_RecordCheckResult(latestVersion)
 
     Dim versionComparison As Long
     versionComparison = Update_CompareVersions(PL_TOOLS_VERSION, latestVersion)
@@ -465,11 +464,15 @@ Private Function Update_DownloadAndVerify(ByVal downloadUrl As String, _
     On Error Resume Next
     finalUrl = CStr(http.Option(1)) ' WinHttpRequestOption_URL
     On Error GoTo ErrHandler
-    If finalUrl <> "" Then
-        If Not Update_IsAllowedFinalDownloadUrl(finalUrl, downloadUrl) Then
-            Err.Raise vbObjectError + 822, cRoutine, _
-                      "The download redirected to an untrusted host."
-        End If
+    ' An unreadable final URL is a failure, not a pass: otherwise a redirect to
+    ' any host would skip the allowed-host check.
+    If finalUrl = "" Then
+        Err.Raise vbObjectError + 827, cRoutine, _
+                  "Windows did not report where the download came from."
+    End If
+    If Not Update_IsAllowedFinalDownloadUrl(finalUrl, downloadUrl) Then
+        Err.Raise vbObjectError + 822, cRoutine, _
+                  "The download redirected to an untrusted host."
     End If
 
     Dim stream As Object
@@ -553,6 +556,31 @@ Private Function Update_NormalizeVersion(ByVal versionText As String) As String
     End If
 End Function
 
+' A release tag counts only in its exact published form "vMAJOR.MINOR.PATCH"
+' (lower-case v, no spaces or leading zeros), because the asset URL is rebuilt
+' as "v" & version: "V1.5.7" or "v01.5.7" would pass the version check and
+' then fail the URL check. Returns the version without the "v", or "".
+Private Function Update_NormalizeReleaseTag(ByVal tagText As String) As String
+    If Left$(tagText, 1) <> "v" Then Exit Function
+
+    Dim normalized As String
+    normalized = Update_NormalizeVersion(Mid$(tagText, 2))
+    If normalized = "" Then Exit Function
+    If StrComp("v" & normalized, tagText, vbBinaryCompare) = 0 Then
+        Update_NormalizeReleaseTag = normalized
+    End If
+End Function
+
+' Version from the top-level tag_name of a latest-release response, or "".
+Private Function Update_GetReleaseTagVersion(ByVal jsonText As String) As String
+    Dim releaseStart As Long
+    Dim latestTag As String
+    releaseStart = Update_JsonRootObjectStart(jsonText)
+    If releaseStart = 0 Then Exit Function
+    If Not Update_JsonTopLevelString(jsonText, releaseStart, "tag_name", latestTag) Then Exit Function
+    Update_GetReleaseTagVersion = Update_NormalizeReleaseTag(latestTag)
+End Function
+
 Private Function Update_CompareVersions(ByVal leftVersion As String, _
                                         ByVal rightVersion As String) As Long
     Dim leftMajor As Long, leftMinor As Long, leftPatch As Long
@@ -611,27 +639,43 @@ Private Function Update_FindReleaseAsset(ByVal jsonText As String, _
                                          ByRef downloadUrl As String, _
                                          ByRef assetSize As Long, _
                                          ByRef digest As String) As Boolean
-    Dim assetsValuePosition As Long
-    If Not Update_JsonFindKey(jsonText, "assets", 1, assetsValuePosition) Then Exit Function
-    If Mid$(jsonText, assetsValuePosition, 1) <> "[" Then Exit Function
+    ' Every field is read from the matching asset object itself, at its top
+    ' level, so key order, other assets and nested objects (uploader) cannot
+    ' supply another asset's URL, size or digest.
+    Dim releaseStart As Long
+    Dim assetsPosition As Long
+    releaseStart = Update_JsonRootObjectStart(jsonText)
+    If releaseStart = 0 Then Exit Function
+    If Not Update_JsonTopLevelValue(jsonText, releaseStart, "assets", assetsPosition) Then Exit Function
+    If Mid$(jsonText, assetsPosition, 1) <> "[" Then Exit Function
 
     Dim cursor As Long
+    Dim assetStart As Long
+    Dim assetEnd As Long
     Dim assetName As String
-    Dim nameKeyPosition As Long
-    Dim nameEndPosition As Long
-    cursor = assetsValuePosition + 1
+    cursor = assetsPosition + 1
 
-    Do While Update_JsonTryGetString(jsonText, "name", cursor, assetName, _
-                                     nameKeyPosition, nameEndPosition)
-        If StrComp(assetName, expectedName, vbBinaryCompare) = 0 Then
-            If Not Update_JsonTryGetString(jsonText, "browser_download_url", _
-                                           nameEndPosition, downloadUrl) Then Exit Function
-            If Not Update_JsonTryGetLong(jsonText, "size", nameEndPosition, assetSize) Then Exit Function
-            If Not Update_JsonTryGetString(jsonText, "digest", nameEndPosition, digest) Then Exit Function
-            Update_FindReleaseAsset = True
-            Exit Function
+    Do
+        Update_JsonSkipWhitespace jsonText, cursor
+        If Mid$(jsonText, cursor, 1) <> "{" Then Exit Function ' "]" (no match) or malformed
+        assetStart = cursor
+        assetEnd = Update_JsonContainerEnd(jsonText, assetStart)
+        If assetEnd = 0 Then Exit Function
+
+        If Update_JsonTopLevelString(jsonText, assetStart, "name", assetName) Then
+            If StrComp(assetName, expectedName, vbBinaryCompare) = 0 Then
+                If Not Update_JsonTopLevelString(jsonText, assetStart, "browser_download_url", downloadUrl) Then Exit Function
+                If Not Update_JsonTopLevelLong(jsonText, assetStart, "size", assetSize) Then Exit Function
+                If Not Update_JsonTopLevelString(jsonText, assetStart, "digest", digest) Then Exit Function
+                Update_FindReleaseAsset = True
+                Exit Function
+            End If
         End If
-        cursor = nameEndPosition
+
+        cursor = assetEnd + 1
+        Update_JsonSkipWhitespace jsonText, cursor
+        If Mid$(jsonText, cursor, 1) <> "," Then Exit Function
+        cursor = cursor + 1
     Loop
 End Function
 
@@ -672,63 +716,163 @@ Private Function Update_IsValidSha256Digest(ByVal digest As String) As Boolean
     Update_IsValidSha256Digest = True
 End Function
 
-Private Function Update_JsonFindKey(ByVal jsonText As String, ByVal keyName As String, _
-                                    ByVal startPosition As Long, _
-                                    ByRef valuePosition As Long, _
-                                    Optional ByRef keyPosition As Long = 0) As Boolean
-    Dim needle As String
-    Dim candidate As Long
+' Position of the "{" that opens the document, or 0 if it is not an object.
+Private Function Update_JsonRootObjectStart(ByVal jsonText As String) As Long
     Dim cursor As Long
-    needle = Chr$(34) & keyName & Chr$(34)
-    candidate = InStr(startPosition, jsonText, needle, vbBinaryCompare)
+    cursor = 1
+    Update_JsonSkipWhitespace jsonText, cursor
+    If Mid$(jsonText, cursor, 1) = "{" Then Update_JsonRootObjectStart = cursor
+End Function
 
-    Do While candidate > 0
-        cursor = candidate + Len(needle)
-        Update_JsonSkipWhitespace jsonText, cursor
-        If Mid$(jsonText, cursor, 1) = ":" Then
-            cursor = cursor + 1
-            Update_JsonSkipWhitespace jsonText, cursor
-            keyPosition = candidate
-            valuePosition = cursor
-            Update_JsonFindKey = True
+' Position just after the closing quote of the string starting at
+' quotePosition, or 0 if it is not terminated.
+Private Function Update_JsonStringEnd(ByVal jsonText As String, ByVal quotePosition As Long) As Long
+    Dim cursor As Long
+    Dim currentChar As String
+    cursor = quotePosition + 1
+    Do While cursor <= Len(jsonText)
+        currentChar = Mid$(jsonText, cursor, 1)
+        If currentChar = "\" Then
+            cursor = cursor + 2
+        ElseIf currentChar = Chr$(34) Then
+            Update_JsonStringEnd = cursor + 1
             Exit Function
+        Else
+            cursor = cursor + 1
         End If
-        candidate = InStr(candidate + Len(needle), jsonText, needle, vbBinaryCompare)
     Loop
 End Function
 
-Private Function Update_JsonTryGetString(ByVal jsonText As String, ByVal keyName As String, _
-                                         ByVal startPosition As Long, ByRef result As String, _
-                                         Optional ByRef keyPosition As Long = 0, _
-                                         Optional ByRef endPosition As Long = 0) As Boolean
-    Dim valuePosition As Long
-    If Not Update_JsonFindKey(jsonText, keyName, startPosition, valuePosition, keyPosition) Then Exit Function
-    If Mid$(jsonText, valuePosition, 1) <> Chr$(34) Then Exit Function
-
-    Update_JsonTryGetString = Update_JsonReadString(jsonText, valuePosition, result, endPosition)
+' Position of the "}" or "]" that closes the object or array opened at
+' openPosition, or 0 if it is not closed or a bracket closes the wrong kind.
+Private Function Update_JsonContainerEnd(ByVal jsonText As String, ByVal openPosition As Long) As Long
+    Dim cursor As Long
+    Dim openers As String
+    Dim currentChar As String
+    cursor = openPosition
+    Do While cursor <= Len(jsonText)
+        currentChar = Mid$(jsonText, cursor, 1)
+        If currentChar = Chr$(34) Then
+            cursor = Update_JsonStringEnd(jsonText, cursor)
+            If cursor = 0 Then Exit Function
+        Else
+            If currentChar = "{" Or currentChar = "[" Then
+                openers = openers & currentChar
+            ElseIf currentChar = "}" Or currentChar = "]" Then
+                If Len(openers) = 0 Then Exit Function
+                If (currentChar = "}") <> (Right$(openers, 1) = "{") Then Exit Function
+                openers = Left$(openers, Len(openers) - 1)
+                If Len(openers) = 0 Then
+                    Update_JsonContainerEnd = cursor
+                    Exit Function
+                End If
+            End If
+            cursor = cursor + 1
+        End If
+    Loop
 End Function
 
-Private Function Update_JsonTryGetLong(ByVal jsonText As String, ByVal keyName As String, _
-                                       ByVal startPosition As Long, ByRef result As Long) As Boolean
-    Dim valuePosition As Long
-    If Not Update_JsonFindKey(jsonText, keyName, startPosition, valuePosition) Then Exit Function
+' Finds keyName among the direct members of the object opened at objectStart
+' (keys of nested objects and string values never match; keys are compared
+' after decoding escapes) and returns the position of its value.
+Private Function Update_JsonTopLevelValue(ByVal jsonText As String, ByVal objectStart As Long, _
+                                         ByVal keyName As String, ByRef valuePosition As Long) As Boolean
+    Dim objectEnd As Long
+    objectEnd = Update_JsonContainerEnd(jsonText, objectStart)
+    If objectEnd = 0 Then Exit Function
 
     Dim cursor As Long
-    Dim digitStart As Long
+    Dim depth As Long
+    Dim expectKey As Boolean
+    Dim valueSeen As Boolean
+    Dim stringEnd As Long
+    Dim afterString As Long
+    Dim memberName As String
+    Dim memberNameEnd As Long
+    Dim currentChar As String
+    cursor = objectStart + 1
+    expectKey = True
+    Do While cursor < objectEnd
+        currentChar = Mid$(jsonText, cursor, 1)
+        If currentChar = Chr$(34) Then
+            stringEnd = Update_JsonStringEnd(jsonText, cursor)
+            If stringEnd = 0 Then Exit Function
+            If depth = 0 And expectKey Then
+                ' A member name: it must be followed by ":".
+                afterString = stringEnd
+                Update_JsonSkipWhitespace jsonText, afterString
+                If Mid$(jsonText, afterString, 1) <> ":" Then Exit Function
+                If Not Update_JsonReadString(jsonText, cursor, memberName, memberNameEnd) Then Exit Function
+                afterString = afterString + 1
+                Update_JsonSkipWhitespace jsonText, afterString
+                If StrComp(memberName, keyName, vbBinaryCompare) = 0 Then
+                    valuePosition = afterString
+                    Update_JsonTopLevelValue = True
+                    Exit Function
+                End If
+                expectKey = False
+                valueSeen = False
+                cursor = afterString
+            Else
+                If depth = 0 Then valueSeen = True
+                cursor = stringEnd
+            End If
+        Else
+            If currentChar = "{" Or currentChar = "[" Then
+                If depth = 0 Then valueSeen = True
+                depth = depth + 1
+            ElseIf currentChar = "}" Or currentChar = "]" Then
+                depth = depth - 1
+            ElseIf currentChar = "," And depth = 0 Then
+                ' "," ends a member only after its value: {"body":,"tag_name":...} is rejected.
+                If expectKey Or Not valueSeen Then Exit Function
+                expectKey = True
+            ElseIf depth = 0 And currentChar <> " " And currentChar <> vbTab And _
+                   currentChar <> vbCr And currentChar <> vbLf Then
+                valueSeen = True
+            End If
+            cursor = cursor + 1
+        End If
+    Loop
+End Function
+
+Private Function Update_JsonTopLevelString(ByVal jsonText As String, ByVal objectStart As Long, _
+                                          ByVal keyName As String, ByRef result As String) As Boolean
+    Dim valuePosition As Long
+    Dim endPosition As Long
+    If Not Update_JsonTopLevelValue(jsonText, objectStart, keyName, valuePosition) Then Exit Function
+    If Mid$(jsonText, valuePosition, 1) <> Chr$(34) Then Exit Function
+    Update_JsonTopLevelString = Update_JsonReadString(jsonText, valuePosition, result, endPosition)
+End Function
+
+' Reads a member that is a whole JSON integer (no sign, fraction, exponent
+' or leading zero) and fits in a Long.
+Private Function Update_JsonTopLevelLong(ByVal jsonText As String, ByVal objectStart As Long, _
+                                        ByVal keyName As String, ByRef result As Long) As Boolean
+    Dim valuePosition As Long
+    If Not Update_JsonTopLevelValue(jsonText, objectStart, keyName, valuePosition) Then Exit Function
+
+    Dim cursor As Long
+    Dim digitText As String
+    Dim nextChar As String
     cursor = valuePosition
-    digitStart = cursor
     Do While cursor <= Len(jsonText)
         If Mid$(jsonText, cursor, 1) < "0" Or Mid$(jsonText, cursor, 1) > "9" Then Exit Do
         cursor = cursor + 1
     Loop
-    If cursor = digitStart Then Exit Function
-    If cursor - digitStart > 10 Then Exit Function
+    If cursor = valuePosition Or cursor - valuePosition > 10 Then Exit Function
+    ' The number must end the member: only whitespace, then "," or "}".
+    Dim afterNumber As Long
+    afterNumber = cursor
+    Update_JsonSkipWhitespace jsonText, afterNumber
+    nextChar = Mid$(jsonText, afterNumber, 1)
+    If nextChar <> "," And nextChar <> "}" Then Exit Function
+    digitText = Mid$(jsonText, valuePosition, cursor - valuePosition)
+    If Len(digitText) > 1 And Left$(digitText, 1) = "0" Then Exit Function
+    If CDbl(digitText) > 2147483647 Then Exit Function
 
-    On Error GoTo SafeExit
-    result = CLng(Mid$(jsonText, digitStart, cursor - digitStart))
-    Update_JsonTryGetLong = True
-
-SafeExit:
+    result = CLng(digitText)
+    Update_JsonTopLevelLong = True
 End Function
 
 Private Function Update_JsonReadString(ByVal jsonText As String, ByVal quotePosition As Long, _

@@ -2,7 +2,7 @@
 
 The source is public in this repository, and signed installers are published on its GitHub Releases.
 
-`Check for Updates` in 1.5.5 and earlier still queries `https://github.com/KwangBeomPark/PLToolsPPTAddin-Releases` (`cUPDATE_REPOSITORY` in `src/vba/Mod08_Update.bas`); moving the update channel to this repository is planned for the next version. The release rules below describe that update channel's asset contract.
+Since 1.5.6, `Check for Updates` and the daily update check query this repository's releases (`https://github.com/KwangBeomPark/03_vba_PPT_Addin`, set by `cUPDATE_OWNER` and `cUPDATE_REPOSITORY` in `src/vba/Mod08_Update.bas`). Versions 1.5.5 and earlier query `KwangBeomPark/PLToolsPPTAddin-Releases`, which no longer exists, so they never see a newer release: users on those versions must install 1.5.6 or later once by hand. The `v1.5.5` release in this repository predates the move and carries only the installer `App03_PLToolsPPTAddin_Setup_v1_5_5.exe`; from 1.5.6 on, a release without `PLToolsPPTAddin-v<version>.ppam` makes Check for Updates report that the release does not contain the add-in file. The release rules below describe this update channel's asset contract.
 
 ## Release contract
 
@@ -30,7 +30,10 @@ The update client rejects tags that are not `vMAJOR.MINOR.PATCH`, unexpected ass
    `Test-StaticChecks.ps1` prints the full `imageMso` inventory for this walkthrough. Drop the
    `Send via Notes`, `Apply Font`, `Settings` and `Template Tools` menus so the child icons are
    rendered too.
-6. Confirm the version constant, release tag, and asset filename match exactly.
+6. Confirm the version constant, release tag, and asset filename match exactly, and that the
+   update channel repository exists and is public: `gh repo view KwangBeomPark/03_vba_PPT_Addin --json visibility`
+   must answer `PUBLIC`. The static checks pin the name but cannot see GitHub; 1.5.5 and earlier
+   pointed at a repository that no longer exists.
 7. Confirm the VBA signature is valid after the final `.ppam` file is saved.
 8. Press at least one new or changed ribbon button through the real ribbon, not with
    `Application.Run`: `python scripts\test_badge_ribbon_live.py --ppam <signed ppam>` does this
@@ -66,7 +69,7 @@ Publication is a separate user action. Run this only after the final Office veri
 $ErrorActionPreference = 'Stop'
 $version = '1.4.1'
 $tag = 'v' + $version
-$repo = 'KwangBeomPark/PLToolsPPTAddin-Releases'
+$repo = 'KwangBeomPark/03_vba_PPT_Addin'
 $names = @("PLToolsPPTAddin-v$version.ppam", "build-manifest.v$version.json", "SHA256SUMS.v$version.txt")
 $assets = @($names | ForEach-Object { (Get-Item -LiteralPath (Join-Path 'release' $_)).FullName })
 gh release create $tag @assets --repo $repo --draft --title "PL Tools $tag" --notes-file "scratch\release_notes_$tag.md"

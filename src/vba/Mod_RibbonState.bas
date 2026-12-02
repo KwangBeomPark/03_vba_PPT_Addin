@@ -443,16 +443,15 @@ Public Sub OnAction_CheckForUpdates(control As IRibbonControl)
     Call Update_CheckForLatestRelease
 End Sub
 
-' Home-tab badge: only visible while a newer published version is known.
-Public Sub GetVisible_UpdateBadge(control As IRibbonControl, ByRef returnedVal)
+' Home-tab update button: always visible; the label names a newer version once one is known.
+Public Sub GetLabel_HomeUpdate(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
-    returnedVal = Update_IsNewerVersionKnown()
-End Sub
-
-Public Sub GetLabel_UpdateBadge(control As IRibbonControl, ByRef returnedVal)
-    Call EnsureInitialized
-    ' Short on purpose: a longer label widens Export & Tools (see cMAX_STATUS_LEN).
-    returnedVal = "Update v" & Update_GetKnownLatestVersion()
+    ' Short on purpose: a longer label widens the Tools group.
+    If Update_IsNewerVersionKnown() Then
+        returnedVal = "Update v" & Update_GetKnownLatestVersion()
+    Else
+        returnedVal = "Check Updates"
+    End If
 End Sub
 
 Public Sub GetLabel_CheckForUpdates(control As IRibbonControl, ByRef returnedVal)
@@ -478,7 +477,7 @@ End Sub
 
 Public Sub RibbonState_InvalidateUpdateBadge()
     If g_Ribbon Is Nothing Then Exit Sub
-    g_Ribbon.InvalidateControl "btnUpdateAvailable"
+    g_Ribbon.InvalidateControl "btnHomeCheckForUpdates"
     g_Ribbon.InvalidateControl "btnCheckForUpdates"
 End Sub
 
