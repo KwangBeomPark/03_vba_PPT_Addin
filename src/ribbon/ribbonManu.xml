@@ -104,40 +104,6 @@
                  <button id="btnStampColorCustom" label="More Colors..." keytip="M" onAction="OnAction_StampColorCustom" supertip="Pick any color in the Windows color dialog." />
                </menu>
              </menu>
-             <menuSeparator id="sepBadge" />
-             <!-- PowerPoint did not invoke the VBA callback when this button used idQ. -->
-             <button id="btnAddNumberBadge" label="Add Badge" imageMso="ShapeOval" keytip="A" onAction="OnAction_AddNumberBadge" supertip="Adds the next badge (1, 2, 3 ... or A, B, C ...) and selects it. With a badge selected: that badge + 1; otherwise the last badge + 1. To place it at the mouse pointer: right-click this item &gt; Add to Quick Access Toolbar, hover over the slide and press Alt + its number. From the ribbon, the badge appears next to the previous one." />
-             <menu id="mnuBadgeSettings" label="Badge Settings" imageMso="Numbering" keytip="G" supertip="Background color, font color, shape, size and style (1, 2, 3 / A, B, C / a, b, c) of new badges.">
-               <menu id="mnuBadgeFill" getLabel="GetLabel_BadgeFill" keytip="B">
-                 <toggleButton id="tglBadgeFill_C00000" label="Dark Red (#C00000)" keytip="R" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
-                 <toggleButton id="tglBadgeFill_404040" label="Dark Gray (#404040)" keytip="G" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
-                 <toggleButton id="tglBadgeFill_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
-                 <menuSeparator id="sepBadgeFillCustom" />
-                 <button id="btnBadgeFillCustom" label="More Colors..." keytip="M" onAction="OnAction_BadgeFillCustom" supertip="Pick any background color in the Windows color dialog." />
-               </menu>
-               <menu id="mnuBadgeText" getLabel="GetLabel_BadgeText" keytip="F">
-                 <toggleButton id="tglBadgeText_FFFFFF" label="White (#FFFFFF)" keytip="W" getPressed="GetPressed_BadgeText" onAction="OnAction_BadgeText" />
-                 <toggleButton id="tglBadgeText_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_BadgeText" onAction="OnAction_BadgeText" />
-                 <menuSeparator id="sepBadgeTextCustom" />
-                 <button id="btnBadgeTextCustom" label="More Colors..." keytip="M" onAction="OnAction_BadgeTextCustom" supertip="Pick any font color in the Windows color dialog." />
-               </menu>
-               <menu id="mnuBadgeShape" getLabel="GetLabel_BadgeShape" keytip="S">
-                 <toggleButton id="tglBadgeShape_circle" label="Circle" keytip="C" getPressed="GetPressed_BadgeShape" onAction="OnAction_BadgeShape" />
-                 <toggleButton id="tglBadgeShape_square" label="Square" keytip="Q" getPressed="GetPressed_BadgeShape" onAction="OnAction_BadgeShape" />
-               </menu>
-               <menu id="mnuBadgeSize" getLabel="GetLabel_BadgeSize" keytip="Z">
-                 <toggleButton id="tglBadgeSize020" label="0.2 in" keytip="2" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
-                 <toggleButton id="tglBadgeSize025" label="0.25 in" keytip="5" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
-                 <toggleButton id="tglBadgeSize030" label="0.3 in" keytip="3" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
-                 <menuSeparator id="sepBadgeSizeCustom" />
-                 <button id="btnBadgeSizeCustom" label="Custom..." keytip="C" onAction="OnAction_BadgeSizeCustom" supertip="Enter any badge size from 0.1 to 1 inch." />
-               </menu>
-               <menu id="mnuBadgeStyle" getLabel="GetLabel_BadgeStyle" keytip="Y" supertip="How badges are written. Changing the style starts again at 1, A or a.">
-                 <toggleButton id="tglBadgeStyle_number" label="1, 2, 3" keytip="1" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
-                 <toggleButton id="tglBadgeStyle_upper" label="A, B, C" keytip="U" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
-                 <toggleButton id="tglBadgeStyle_lower" label="a, b, c" keytip="L" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
-               </menu>
-             </menu>
           </menu>
           <menu id="mnuPageNumbers" label="Page Numbers" imageMso="HeaderFooterInsert" size="normal" keytip="YB" supertip="Adds or clears slide page numbers (whole slides or section/slide) with optional skipped initial slides.">
              <menu id="mnuSkipFirstSlides" getLabel="GetLabel_SkipFirstSlides" imageMso="NumberingGallery" keytip="K" supertip="Omits page numbers only from the first N slides. The first included slide starts at page 1.">
@@ -160,6 +126,33 @@
              <button id="btnPageNumbersSection" label="Page No. : Section / Slide" imageMso="SectionAdd" keytip="E" supertip="Displays normal slides as section order / slide order, such as 2 / 3. Adjacent sections beginning with App_ or 유첨 share sequential appendix numbering; a normal section resets it." onAction="OnAction_Template" />
              <menuSeparator id="sepPageNumberClear" />
              <button id="btnClearFooterNumbers" label="Page No. : Clear" imageMso="Delete" keytip="C" supertip="Saves the current presentation, then removes all PL Tools page-number shapes and recognizable bottom-center manual page numbers." onAction="OnAction_Template" />
+          </menu>
+          <!-- Tools for step-by-step manuals. Sits above the update button in the Tools group's second column. -->
+          <menu id="mnuManual" label="Manual" imageMso="ShapeRoundedRectangularCallout" size="normal" keytip="YD" supertip="Tools for step-by-step manuals: numbered badges, a notes box that pairs each badge with a description line, and a highlight box.">
+             <!-- PowerPoint did not invoke the VBA callback when this button used idQ. -->
+             <button id="btnAddNumberBadge" label="Add Badge" imageMso="ShapeOval" keytip="A" onAction="OnAction_AddNumberBadge" supertip="Adds the next badge (1, 2, 3 ... or A, B, C ...) and selects it. With a badge selected: that badge + 1; otherwise the last badge + 1. To place it at the mouse pointer: right-click this item &gt; Add to Quick Access Toolbar, hover over the slide and press Alt + its number. From the ribbon, the badge appears next to the previous one." />
+             <button id="btnAddNotesBox" label="Add Notes Box" imageMso="TextBoxInsertMenu" keytip="N" onAction="OnAction_AddNotesBox" supertip="Puts a box in the right 30% of the slide with one row per badge number on the slide: a copy of the badge and a text box for its description. If the slide already has a notes box, offers to add the badges it does not list yet and lines its rows up again (run it again after writing long descriptions). Select several slides in the thumbnail pane to do them all." />
+             <button id="btnAddHighlightBox" label="Add Highlight Box" imageMso="ShapeRectangle" keytip="H" onAction="OnAction_AddHighlightBox" supertip="Adds a rectangle outline (1.5 pt, in the badge color, no fill) in the middle of the slide. Move and resize it over what to point out." />
+             <menuSeparator id="sepManualSettings" />
+             <menu id="mnuBadgeSettings" label="Badge Settings" imageMso="Numbering" keytip="G" supertip="Color, size and style (1, 2, 3 / A, B, C / a, b, c) of new badges. Highlight boxes use the same color. The number is white or black, whichever reads better on the color.">
+               <menu id="mnuBadgeFill" getLabel="GetLabel_BadgeFill" keytip="C">
+                 <toggleButton id="tglBadgeFill_C00000" label="Dark Red (#C00000)" keytip="R" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
+                 <toggleButton id="tglBadgeFill_404040" label="Dark Gray (#404040)" keytip="G" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
+                 <toggleButton id="tglBadgeFill_000000" label="Black (#000000)" keytip="K" getPressed="GetPressed_BadgeFill" onAction="OnAction_BadgeFill" />
+                 <menuSeparator id="sepBadgeFillCustom" />
+                 <button id="btnBadgeFillCustom" label="More Colors..." keytip="M" onAction="OnAction_BadgeFillCustom" supertip="Pick any color in the Windows color dialog." />
+               </menu>
+               <menu id="mnuBadgeSize" getLabel="GetLabel_BadgeSize" keytip="Z">
+                 <toggleButton id="tglBadgeSize020" label="0.2 in" keytip="2" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
+                 <toggleButton id="tglBadgeSize025" label="0.25 in" keytip="5" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
+                 <toggleButton id="tglBadgeSize030" label="0.3 in" keytip="3" getPressed="GetPressed_BadgeSize" onAction="OnAction_BadgeSize" />
+               </menu>
+               <menu id="mnuBadgeStyle" getLabel="GetLabel_BadgeStyle" keytip="Y" supertip="How badges are written. Changing the style starts again at 1, A or a.">
+                 <toggleButton id="tglBadgeStyle_number" label="1, 2, 3" keytip="1" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
+                 <toggleButton id="tglBadgeStyle_upper" label="A, B, C" keytip="U" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
+                 <toggleButton id="tglBadgeStyle_lower" label="a, b, c" keytip="L" getPressed="GetPressed_BadgeStyle" onAction="OnAction_BadgeStyle" />
+               </menu>
+             </menu>
           </menu>
           <!-- Always shown. Reads Update vX.Y.Z while a newer published release is known. -->
           <button id="btnHomeCheckForUpdates" getLabel="GetLabel_HomeUpdate" imageMso="Info" keytip="YU" size="normal" supertip="Checks the public PL Tools release channel for a newer version and, if there is one, downloads a verified copy. Nothing is installed automatically. When a newer version is already known, this button reads Update vX.Y.Z." onAction="OnAction_CheckForUpdates" />

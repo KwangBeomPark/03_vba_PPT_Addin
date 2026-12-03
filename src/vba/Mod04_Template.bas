@@ -17,6 +17,31 @@ Private m_oBadgeLast As Object
 ' with no badge selected is the first (1, A, a). One flag for all presentations.
 Private m_bBadgeRestart As Boolean
 
+' Notes box (Manual > Add Notes Box): a group of a frame and one row per badge,
+' each row a copy of the badge and a text box for its description. Parts carry
+' the PL_NOTES tag (group, frame, badge, text); a row's badge and text box
+' share the PL_NOTES_ROW tag. The look is fixed on purpose (no settings).
+Private Const cNOTES_TAG As String = "PL_NOTES"
+Private Const cNOTES_ROW_TAG As String = "PL_NOTES_ROW"
+Private Const cNOTES_GROUP_NAME As String = "PL_NotesBox"
+Private Const cNOTES_LEFT_RATIO As Single = 0.7!     ' the box takes the right 30%
+Private Const cNOTES_MARGIN As Single = 18!          ' from the slide edge
+Private Const cNOTES_BELOW_DIVIDER As Single = 9!    ' gap under a PL Tools title divider
+Private Const cNOTES_PAD As Single = 6!              ' inside the frame
+Private Const cNOTES_GAP As Single = 6!              ' badge to text box
+Private Const cNOTES_OVERLAP_PENALTY As Single = 10000! ' PairGap: badge reaching into its text box
+Private Const cNOTES_ROW_GAP As Single = 4!
+Private Const cNOTES_MIN_TEXT_WIDTH As Single = 36!
+Private Const cNOTES_FONT_SIZE As Single = 11!
+Private Const cNOTES_LINE_WEIGHT As Single = 0.5!
+
+' Highlight box (Manual > Add Highlight Box): outline in the badge color.
+Private Const cHIGHLIGHT_TAG As String = "PL_HIGHLIGHT"
+Private Const cHIGHLIGHT_NAME As String = "PL_HighlightBox"
+Private Const cHIGHLIGHT_WEIGHT As Single = 1.5!
+Private Const cHIGHLIGHT_WIDTH_RATIO As Single = 0.25!
+Private Const cHIGHLIGHT_HEIGHT_RATIO As Single = 0.15!
+
 Private m_bFooterCleanupCanceled As Boolean
 Private m_bSecurityStampCanceled As Boolean
 
@@ -98,8 +123,11 @@ ErrHandler:
     PL_MsgBox "Error #" & Err.Number & vbCrLf & Err.Description, vbCritical, cRoutine
 End Sub
 
+' A badge on the slide. The badge copies inside a notes box are not: they must
+' not count when the next badge number is worked out.
 Private Function IsBadgeShape(ByVal shp As Shape) As Boolean
     On Error Resume Next
+    If shp.Tags(cNOTES_TAG) <> "" Then Exit Function
     If Left$(shp.Name, Len(cBADGE_NAME_PREFIX)) = cBADGE_NAME_PREFIX Then IsBadgeShape = True
     If Not IsBadgeShape Then IsBadgeShape = (shp.Tags(cBADGE_TAG) <> "")
 End Function
@@ -210,24 +238,39 @@ Private Function HighestBadgeNumber(ByVal pres As Presentation, ByVal onlySlide 
                                     Optional ByRef highestShape As Shape) As Long
     Dim sld As Slide
     Dim shp As Shape
-    Dim n As Long
+    Dim best As Long
     Dim onlyId As Long
     ' Compare slides by SlideID: two references to one slide need not be "Is"-equal.
     If Not onlySlide Is Nothing Then onlyId = onlySlide.SlideID
     For Each sld In pres.Slides
         If onlyId = 0 Or sld.SlideID = onlyId Then
             For Each shp In sld.Shapes
-                If IsBadgeShape(shp) Then
-                    n = BadgeNumber(shp)
-                    If n > HighestBadgeNumber Then
-                        HighestBadgeNumber = n
-                        Set highestShape = shp
-                    End If
-                End If
+                Call HighestBadgeIn(shp, best, highestShape)
             Next shp
         End If
     Next sld
+    HighestBadgeNumber = best
 End Function
+
+' Badges inside groups count too (a screenshot grouped with its badges), the
+' same badges Add Notes Box lists; notes box parts never count.
+Private Sub HighestBadgeIn(ByVal shp As Shape, ByRef best As Long, ByRef highestShape As Shape)
+    If NotesRole(shp) <> "" Then Exit Sub
+    Dim subShp As Shape
+    If shp.Type = msoGroup Then
+        For Each subShp In shp.GroupItems
+            Call HighestBadgeIn(subShp, best, highestShape)
+        Next subShp
+        Exit Sub
+    End If
+    If Not IsBadgeShape(shp) Then Exit Sub
+    Dim n As Long
+    n = BadgeNumber(shp)
+    If n > best Then
+        best = n
+        Set highestShape = shp
+    End If
+End Sub
 
 ' Top-left corner for the new badge (see AddNumberBadge).
 Private Sub BadgePosition(ByVal win As DocumentWindow, ByVal sld As Slide, ByVal sizePt As Single, _
@@ -301,33 +344,25 @@ Private Function CursorToSlidePoints(ByVal win As DocumentWindow, ByVal cx As Lo
 SafeExit:
 End Function
 
+' Badges are circles; the number is white or black, whichever reads better on the fill.
 Private Function CreateBadgeShape(ByVal sld As Slide, ByVal number As Long, ByVal leftPos As Single, _
                                   ByVal topPos As Single, ByVal sizePt As Single) As Shape
-    Dim shapeType As Long
-    If Settings_GetBadgeShape() = "square" Then
-        shapeType = msoShapeRoundedRectangle
-    Else
-        shapeType = msoShapeOval
-    End If
-
     Dim label As String
     label = BadgeLabel(number)
 
+    Dim fillRgb As Long
+    fillRgb = Settings_HexToRGB(Settings_GetBadgeFillColor())
+
     Dim shp As Shape
-    Set shp = sld.Shapes.AddShape(shapeType, leftPos, topPos, sizePt, sizePt)
+    Set shp = sld.Shapes.AddShape(msoShapeOval, leftPos, topPos, sizePt, sizePt)
     On Error GoTo Failed
     shp.Name = cBADGE_NAME_PREFIX & "_" & label
     shp.Tags.Add cBADGE_TAG, "1"
-    If shapeType = msoShapeRoundedRectangle Then
-        On Error Resume Next
-        shp.Adjustments(1) = 0.22
-        On Error GoTo Failed
-    End If
     shp.Line.Visible = msoFalse
     shp.Shadow.Visible = msoFalse
     shp.Fill.Visible = msoTrue
     shp.Fill.Solid
-    shp.Fill.ForeColor.RGB = Settings_HexToRGB(Settings_GetBadgeFillColor())
+    shp.Fill.ForeColor.RGB = fillRgb
 
     ' Smaller type for two and three characters so the label fits the badge.
     Dim fontScale As Single
@@ -351,7 +386,7 @@ Private Function CreateBadgeShape(ByVal sld As Slide, ByVal number As Long, ByVa
             .Font.Name = TemplateEnglishFont()
             .Font.Bold = msoTrue
             .Font.Size = sizePt * fontScale
-            .Font.Color.RGB = Settings_HexToRGB(Settings_GetBadgeTextColor())
+            .Font.Color.RGB = BadgeTextColorFor(fillRgb)
         End With
     End With
     Set CreateBadgeShape = shp
@@ -367,6 +402,1223 @@ Failed:
     On Error GoTo 0
     Err.Raise errNumber, "CreateBadgeShape", errDescription
 End Function
+
+' White or black text for a fill color by the YIQ brightness rule (black from
+' 128 up): dark red, gray and black get white; yellow and light colors black.
+Private Function BadgeTextColorFor(ByVal fillRgb As Long) As Long
+    Dim r As Long
+    Dim g As Long
+    Dim b As Long
+    r = fillRgb And &HFF&
+    g = (fillRgb \ &H100&) And &HFF&
+    b = (fillRgb \ &H10000) And &HFF&
+    If (r * 299& + g * 587& + b * 114&) >= 128000 Then
+        BadgeTextColorFor = 0
+    Else
+        BadgeTextColorFor = &HFFFFFF
+    End If
+End Function
+
+' =====================================================================
+' Notes box (Manual > Add Notes Box)
+' =====================================================================
+' Puts a box in the right 30% of each target slide with one row per badge on
+' the slide: a copy of the badge and a text box for its description.
+' A slide that already has a notes box keeps its box where the user put it:
+' badges it does not list yet are added after asking once for all slides, and
+' its rows are lined up again (so a long description no longer overlaps the
+' next row). Rows whose badge is gone from the slide are kept and reported;
+' their text was written by someone. Targets: the slides selected in the
+' thumbnail pane or slide sorter, otherwise the slide being viewed.
+Public Sub AddNotesBox()
+    Const cRoutine As String = "AddNotesBox"
+    On Error GoTo ErrHandler
+
+    If Presentations.Count = 0 Then
+        PL_MsgBox "No presentation is currently open.", vbExclamation, "Notes Box"
+        Exit Sub
+    End If
+
+    Dim targets As Collection
+    Set targets = ManualTargetSlides(ActiveWindow)
+    If targets.Count = 0 Then
+        PL_MsgBox "Open a slide in Normal view, or select slides in the thumbnail pane, then add the notes box.", vbExclamation, "Notes Box"
+        Exit Sub
+    End If
+
+    ' Pass 1: what each slide needs; nothing changes yet.
+    Dim sld As Slide
+    Dim labels() As String
+    Dim badges() As Shape
+    Dim n As Long
+    Dim order() As Long
+    Dim i As Long
+    Dim grp As Shape
+    Dim frame As Shape
+    Dim rowLabels As Object
+    Dim rowKey As Variant
+    Dim missing As String
+    Dim orphans As String
+    Dim missingText As String
+    Dim orphanText As String
+    Dim noBadgeSlides As String
+    Dim blockedSlides As String
+    Dim newBoxes As Long
+    Dim oldBoxes As Long
+    Dim newBoxSlides As String
+
+    For Each sld In targets
+        Call CollectSlideBadges(sld, labels, badges, n)
+        Select Case FindNotesBox(sld, grp, frame)
+            Case 0
+                If n = 0 Then
+                    noBadgeSlides = JoinListItem(noBadgeSlides, CStr(sld.SlideIndex))
+                Else
+                    newBoxes = newBoxes + 1
+                    newBoxSlides = JoinListItem(newBoxSlides, CStr(sld.SlideIndex))
+                End If
+            Case 1
+                oldBoxes = oldBoxes + 1
+                Set rowLabels = NotesRowLabels(sld)
+                missing = ""
+                If n > 0 Then
+                    order = OrderByLabel(labels, n)
+                    For i = 0 To n - 1
+                        If Not rowLabels.Exists(labels(order(i))) Then missing = JoinListItem(missing, labels(order(i)))
+                    Next i
+                End If
+                If missing <> "" Then missingText = missingText & vbCrLf & "  Slide " & sld.SlideIndex & ": " & missing
+                orphans = ""
+                For Each rowKey In rowLabels.Keys
+                    If Not LabelInList(CStr(rowKey), labels, n) Then orphans = JoinListItem(orphans, CStr(rowKey))
+                Next rowKey
+                If orphans <> "" Then orphanText = orphanText & vbCrLf & "  Slide " & sld.SlideIndex & ": " & orphans
+            Case Else
+                blockedSlides = JoinListItem(blockedSlides, CStr(sld.SlideIndex))
+        End Select
+    Next sld
+
+    If newBoxes = 0 And oldBoxes = 0 Then
+        Dim nothingMsg As String
+        If noBadgeSlides <> "" Then nothingMsg = "No badges on slide " & noBadgeSlides & ". Add badges first, then add the notes box."
+        If blockedSlides <> "" Then nothingMsg = JoinLines(nothingMsg, BlockedNotesMessage(blockedSlides))
+        PL_MsgBox nothingMsg, vbExclamation, "Notes Box"
+        PL_ReportResult "Notes: none", False
+        Exit Sub
+    End If
+
+    Dim addMissing As Boolean
+    If missingText <> "" Then
+        Dim question As String
+        question = "The notes box does not list these badges yet:" & missingText & vbCrLf & vbCrLf & _
+                   "Add them?" & vbCrLf & "(No: only line the rows up again.)"
+        If newBoxSlides <> "" Then
+            question = question & vbCrLf & vbCrLf & "Slide " & newBoxSlides & _
+                       " has no notes box yet; it gets one either way (Cancel: change nothing)."
+        End If
+        Select Case PL_MsgBox(question, vbYesNoCancel + vbQuestion, "Notes Box")
+            Case vbYes
+                addMissing = True
+            Case vbNo
+                addMissing = False
+            Case Else
+                PL_ReportResult "Notes canceled", False
+                Exit Sub
+        End Select
+    End If
+
+    ' Pass 2: build or update.
+    PL_BeginUndoEntry
+    Dim added As Long
+    Dim repaired As Long
+    Dim lastBox As Shape
+    Dim built As Shape
+    Dim doneSlides As String
+    Dim workingSlide As Long
+    Dim reapplied As Long
+    Dim notKept As Long
+    Dim animBefore As Long
+    Dim animSlides As String
+    Dim noRoom As Boolean
+    Dim noRoomSlides As String
+    For Each sld In targets
+        workingSlide = sld.SlideIndex
+        animBefore = reapplied + notKept
+        noRoom = False
+        Set built = BuildNotesBox(sld, addMissing, added, repaired, reapplied, notKept, noRoom)
+        If Not built Is Nothing Then
+            Set lastBox = built
+            doneSlides = JoinListItem(doneSlides, CStr(workingSlide))
+        End If
+        If reapplied + notKept > animBefore Then animSlides = JoinListItem(animSlides, CStr(workingSlide))
+        If noRoom Then noRoomSlides = JoinListItem(noRoomSlides, CStr(workingSlide))
+    Next sld
+    workingSlide = 0
+
+    If targets.Count = 1 And Not lastBox Is Nothing Then
+        On Error Resume Next
+        lastBox.Select msoTrue
+        On Error GoTo ErrHandler
+    End If
+
+    Dim note As String
+    If oldBoxes > 0 And missingText = "" Then note = "All badges are already in the notes box; its rows were lined up again."
+    If repaired > 0 Then note = JoinLines(note, repaired & " row(s) were missing a part or shared a row with another; " & _
+                                         "the missing parts were added and every description was kept.")
+    If animSlides <> "" Then
+        Dim animNote As String
+        animNote = "Slide " & animSlides & ": the notes box was ungrouped and grouped again " & _
+                   "(to add or repair rows, or to bring its parts into one group). " & _
+                   "Its animation was set again with the basic settings (effect, start, duration, delay, direction)."
+        If notKept > 0 Then animNote = animNote & " " & notKept & _
+                                       " effect(s) could not be kept as they were (click triggers, or ones that could not be set again)."
+        note = JoinLines(note, animNote & " Check it in the Animation Pane, or use Undo (Ctrl+Z).")
+    End If
+    If noRoomSlides <> "" Then note = JoinLines(note, "Slide " & noRoomSlides & ": a badge copy in the notes box is too wide " & _
+                                                "to leave room for the descriptions on the slide; they were kept but run off the slide. " & _
+                                                "Make that badge copy smaller and run Add Notes Box again.")
+    If orphanText <> "" Then note = JoinLines(note, "These rows were kept, but their badge is no longer on the slide:" & orphanText)
+    If noBadgeSlides <> "" Then note = JoinLines(note, "No badges on slide " & noBadgeSlides & "; no notes box was added there.")
+    If blockedSlides <> "" Then note = JoinLines(note, BlockedNotesMessage(blockedSlides))
+    If note <> "" Then PL_MsgBox note, vbInformation, "Notes Box"
+    PL_ReportResult "Notes: " & newBoxes & " new, +" & added & " rows"
+    Exit Sub
+
+ErrHandler:
+    Dim errText As String
+    errText = "Error #" & Err.Number & vbCrLf & Err.Description
+    If workingSlide > 0 Then
+        errText = errText & vbCrLf & vbCrLf & "Stopped on slide " & workingSlide & "."
+        If doneSlides <> "" Then errText = errText & " Slide " & doneSlides & " was already updated."
+        errText = errText & vbCrLf & "Use Undo (Ctrl+Z) to take back what was changed."
+    End If
+    PL_MsgBox errText, vbCritical, cRoutine
+End Sub
+
+Private Function BlockedNotesMessage(ByVal slideList As String) As String
+    BlockedNotesMessage = "Skipped slide " & slideList & ": its notes box is grouped with other shapes, or there is more than one. " & _
+                          "Ungroup it from the other shapes, or keep one notes box, and run Add Notes Box again."
+End Function
+
+Private Function JoinListItem(ByVal soFar As String, ByVal addition As String) As String
+    If soFar = "" Then
+        JoinListItem = addition
+    Else
+        JoinListItem = soFar & ", " & addition
+    End If
+End Function
+
+Private Function JoinLines(ByVal soFar As String, ByVal addition As String) As String
+    If soFar = "" Then
+        JoinLines = addition
+    Else
+        JoinLines = soFar & vbCrLf & vbCrLf & addition
+    End If
+End Function
+
+Private Function LabelInList(ByVal label As String, ByRef labels() As String, ByVal n As Long) As Boolean
+    LabelInList = (LabelIndex(label, labels, n) >= 0)
+End Function
+
+' Index of label in labels(0 .. n-1), or -1.
+Private Function LabelIndex(ByVal label As String, ByRef labels() As String, ByVal n As Long) As Long
+    Dim i As Long
+    LabelIndex = -1
+    For i = 0 To n - 1
+        If StrComp(labels(i), label, vbBinaryCompare) = 0 Then
+            LabelIndex = i
+            Exit Function
+        End If
+    Next i
+End Function
+
+' The badge label a row id was made for: "3" -> "3", "3_2" -> "3" (badge
+' labels never contain "_").
+Private Function NotesRowIdLabel(ByVal rowId As String) As String
+    Dim p As Long
+    p = InStr(rowId, "_")
+    If p > 0 Then
+        NotesRowIdLabel = Left$(rowId, p - 1)
+    Else
+        NotesRowIdLabel = rowId
+    End If
+End Function
+
+' The slides a Manual command works on: the slides selected in the thumbnail
+' pane or slide sorter, otherwise the slide being viewed.
+Private Function ManualTargetSlides(ByVal win As DocumentWindow) As Collection
+    Dim result As Collection
+    Set result = New Collection
+    Dim sld As Slide
+    Dim explicitSlides As Boolean
+    On Error Resume Next
+    explicitSlides = (win.Selection.Type = ppSelectionSlides Or win.ViewType = ppViewSlideSorter)
+    If explicitSlides Then
+        For Each sld In win.Selection.SlideRange
+            result.Add sld
+        Next sld
+    End If
+    If result.Count = 0 Then
+        Set sld = Nothing
+        Set sld = win.View.Slide
+        If Not sld Is Nothing Then result.Add sld
+    End If
+    On Error GoTo 0
+    Set ManualTargetSlides = result
+End Function
+
+' The PL_NOTES role of a shape: group, frame, badge, text, or "".
+Private Function NotesRole(ByVal shp As Shape) As String
+    On Error Resume Next
+    NotesRole = shp.Tags(cNOTES_TAG)
+End Function
+
+' Badges on the slide, inside groups too, one per label; notes boxes are left
+' out. labels(i) is the badge text and badges(i) the shape.
+Private Sub CollectSlideBadges(ByVal sld As Slide, ByRef labels() As String, ByRef badges() As Shape, ByRef n As Long)
+    n = 0
+    ReDim labels(0 To 15)
+    ReDim badges(0 To 15)
+    Dim shp As Shape
+    For Each shp In sld.Shapes
+        Call CollectBadgesIn(shp, labels, badges, n)
+    Next shp
+End Sub
+
+Private Sub CollectBadgesIn(ByVal shp As Shape, ByRef labels() As String, ByRef badges() As Shape, ByRef n As Long)
+    If NotesRole(shp) <> "" Then Exit Sub
+    Dim subShp As Shape
+    If shp.Type = msoGroup Then
+        For Each subShp In shp.GroupItems
+            Call CollectBadgesIn(subShp, labels, badges, n)
+        Next subShp
+        Exit Sub
+    End If
+    If Not IsBadgeShape(shp) Then Exit Sub
+    If BadgeNumber(shp) < 0 Then Exit Sub
+    Dim label As String
+    label = Trim$(shp.TextFrame.TextRange.Text)
+    If LabelInList(label, labels, n) Then Exit Sub
+    If n > UBound(labels) Then
+        ReDim Preserve labels(0 To 2 * n)
+        ReDim Preserve badges(0 To 2 * n)
+    End If
+    labels(n) = label
+    Set badges(n) = shp
+    n = n + 1
+End Sub
+
+' Indexes 0 .. n-1 (n >= 1) ordered by badge position, then by text.
+Private Function OrderByLabel(ByRef labels() As String, ByVal n As Long) As Long()
+    Dim order() As Long
+    ReDim order(0 To n - 1)
+    Dim i As Long
+    Dim j As Long
+    Dim cur As Long
+    For i = 0 To n - 1
+        order(i) = i
+    Next i
+    For i = 1 To n - 1
+        cur = order(i)
+        j = i - 1
+        Do While j >= 0
+            If Not LabelSortsAfter(labels(order(j)), labels(cur)) Then Exit Do
+            order(j + 1) = order(j)
+            j = j - 1
+        Loop
+        order(j + 1) = cur
+    Next i
+    OrderByLabel = order
+End Function
+
+Private Function LabelSortsAfter(ByVal a As String, ByVal b As String) As Boolean
+    Dim na As Long
+    Dim nb As Long
+    na = BadgeTextNumber(a)
+    nb = BadgeTextNumber(b)
+    If na <> nb Then
+        LabelSortsAfter = (na > nb)
+    Else
+        LabelSortsAfter = (StrComp(a, b, vbBinaryCompare) > 0)
+    End If
+End Function
+
+' 0: no notes box parts on the slide. 1: one box: loose notes parts and/or
+' groups of notes parts only (grp is such a group); a box whose frame was
+' deleted still counts (BuildNotesBox draws a new frame). 2: cannot be used:
+' more than one frame, or notes parts grouped together with other shapes.
+Private Function FindNotesBox(ByVal sld As Slide, ByRef grp As Shape, ByRef frame As Shape) As Long
+    Set grp = Nothing
+    Set frame = Nothing
+    Dim frames As Long
+    Dim parts As Long
+    Dim shp As Shape
+    Dim subShp As Shape
+    Dim partsInside As Long
+    Dim othersInside As Long
+    For Each shp In sld.Shapes
+        If shp.Type = msoGroup Then
+            partsInside = 0
+            othersInside = 0
+            For Each subShp In shp.GroupItems
+                Select Case NotesRole(subShp)
+                    Case "frame"
+                        frames = frames + 1
+                        partsInside = partsInside + 1
+                        Set frame = subShp
+                    Case "badge", "text"
+                        partsInside = partsInside + 1
+                    Case Else
+                        othersInside = othersInside + 1
+                End Select
+            Next subShp
+            If partsInside > 0 Then
+                If othersInside > 0 Then
+                    FindNotesBox = 2
+                    Exit Function
+                End If
+                parts = parts + partsInside
+                Set grp = shp
+            End If
+        Else
+            Select Case NotesRole(shp)
+                Case "frame"
+                    frames = frames + 1
+                    parts = parts + 1
+                    Set frame = shp
+                Case "badge", "text"
+                    parts = parts + 1
+            End Select
+        End If
+    Next shp
+    If frames > 1 Then
+        FindNotesBox = 2
+    ElseIf parts > 0 Then
+        FindNotesBox = 1
+    End If
+End Function
+
+' Ungroups every group made only of notes parts, so all parts are top level,
+' and returns their animation (RecordNotesEffects, taken before any group is
+' undone) to put back on the new group. altText gets every group's alt text,
+' one per line.
+Private Function UngroupNotesGroups(ByVal sld As Slide, ByRef notKept As Long, ByRef altText As String) As Collection
+    Dim effects As Collection
+    Set effects = New Collection
+    Dim found As Collection
+    Set found = New Collection
+    Dim shp As Shape
+    Dim subShp As Shape
+    Dim onlyParts As Boolean
+    For Each shp In sld.Shapes
+        If shp.Type = msoGroup Then
+            onlyParts = True
+            For Each subShp In shp.GroupItems
+                If NotesRole(subShp) = "" Or NotesRole(subShp) = "group" Then onlyParts = False
+            Next subShp
+            If onlyParts Then
+                found.Add shp
+                If shp.AlternativeText <> "" Then
+                    If altText = "" Then
+                        altText = shp.AlternativeText
+                    Else
+                        altText = altText & vbCrLf & shp.AlternativeText
+                    End If
+                End If
+            End If
+        End If
+    Next shp
+    Call RecordNotesEffects(sld, found, effects, notKept)
+    For Each shp In found
+        shp.Ungroup
+    Next shp
+    Set UngroupNotesGroups = effects
+End Function
+
+' True when the box is one group of notes parts that holds its frame, no notes
+' part is loose on the slide or in another group, and every row is whole with
+' its own row id, or cannot be made whole (no badge to copy), and with
+' addMissing every badge has a row. Then the rows
+' are lined up inside the group, so the group and everything on it (animation,
+' click triggers, alt text) stay as they are.
+Private Function NotesBoxIsWhole(ByVal sld As Slide, ByVal grp As Shape, ByVal frame As Shape, _
+                                 ByVal addMissing As Boolean, ByRef labels() As String, ByVal n As Long) As Boolean
+    If grp Is Nothing Or frame Is Nothing Then Exit Function
+    Dim shp As Shape
+    Dim subShp As Shape
+    For Each shp In sld.Shapes
+        If shp.Type = msoGroup Then
+            If shp.Id <> grp.Id Then
+                For Each subShp In shp.GroupItems
+                    If NotesRole(subShp) <> "" Then Exit Function
+                Next subShp
+            End If
+        ElseIf NotesRole(shp) <> "" Then
+            Exit Function
+        End If
+    Next shp
+
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim usedIds As Object
+    Dim present As Object
+    Set rowBadge = CreateObject("Scripting.Dictionary")
+    Set rowText = CreateObject("Scripting.Dictionary")
+    Set usedIds = CreateObject("Scripting.Dictionary")
+    Set present = CreateObject("Scripting.Dictionary")
+    Dim newIds() As String
+    Call PairNotesParts(CollectNotesParts(sld), rowBadge, rowText, usedIds, newIds)
+    Dim idx As Long
+    For idx = LBound(newIds) To UBound(newIds)
+        If newIds(idx) <> "" Then Exit Function
+    Next idx
+    Dim rowKey As Variant
+    For Each rowKey In rowBadge.Keys
+        If Not rowText.Exists(rowKey) Then Exit Function
+        present(Trim$(rowBadge(rowKey).TextFrame.TextRange.Text)) = True
+    Next rowKey
+    ' A text box without its badge copy needs a copy only when there is one to
+    ' make it from (BuildNotesBox: the slide badge, or another row's copy).
+    For Each rowKey In rowText.Keys
+        If Not rowBadge.Exists(rowKey) Then
+            If rowBadge.Count > 0 Or LabelIndex(NotesRowIdLabel(CStr(rowKey)), labels, n) >= 0 Then Exit Function
+        End If
+    Next rowKey
+    If addMissing Then
+        For idx = 0 To n - 1
+            If Not present.Exists(labels(idx)) Then Exit Function
+        Next idx
+    End If
+    NotesBoxIsWhole = True
+End Function
+
+' A row id not used yet on the slide: "3", then "3_2", "3_3", ...
+Private Function FreeRowId(ByVal label As String, ByVal usedIds As Object) As String
+    Dim rowId As String
+    Dim k As Long
+    rowId = label
+    k = 1
+    Do While usedIds.Exists(rowId)
+        k = k + 1
+        rowId = label & "_" & k
+    Loop
+    usedIds(rowId) = True
+    FreeRowId = rowId
+End Function
+
+' Labels of the rows in the slide's notes box, from the same pairing the build
+' uses (PairNotesParts): the text of each row badge, and for a text box whose
+' badge copy is gone, the label its row was made for (BuildNotesBox puts the
+' badge copy back when there is a badge to copy).
+Private Function NotesRowLabels(ByVal sld As Slide) As Object
+    Dim result As Object
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim usedIds As Object
+    Set result = CreateObject("Scripting.Dictionary")
+    Set rowBadge = CreateObject("Scripting.Dictionary")
+    Set rowText = CreateObject("Scripting.Dictionary")
+    Set usedIds = CreateObject("Scripting.Dictionary")
+    Dim newIds() As String
+    Call PairNotesParts(CollectNotesParts(sld), rowBadge, rowText, usedIds, newIds)
+    Dim rowKey As Variant
+    For Each rowKey In rowBadge.Keys
+        result(Trim$(rowBadge(rowKey).TextFrame.TextRange.Text)) = True
+    Next rowKey
+    For Each rowKey In rowText.Keys
+        If Not rowBadge.Exists(rowKey) Then result(NotesRowIdLabel(CStr(rowKey))) = True
+    Next rowKey
+    Set NotesRowLabels = result
+End Function
+
+' Every notes badge and text box on the slide, top level or inside a group.
+Private Function CollectNotesParts(ByVal sld As Slide) As Collection
+    Dim result As Collection
+    Set result = New Collection
+    Dim shp As Shape
+    Dim subShp As Shape
+    For Each shp In sld.Shapes
+        If shp.Type = msoGroup Then
+            For Each subShp In shp.GroupItems
+                Select Case NotesRole(subShp)
+                    Case "badge", "text"
+                        result.Add subShp
+                End Select
+            Next subShp
+        Else
+            Select Case NotesRole(shp)
+                Case "badge", "text"
+                    result.Add shp
+            End Select
+        End If
+    Next shp
+    Set CollectNotesParts = result
+End Function
+
+' Pairs notes parts into rows by row id. When several parts hold one row id (a
+' part copied in from another box), the badge and text box that sit next to
+' each other keep it, so a description stays with the badge beside it whatever
+' its number reads; with no text box, the badge whose text matches the id keeps
+' it, else the highest one; with no badge, the highest text box. Parts in the
+' same place are interchangeable, so the result does not depend on the order of
+' the shapes. Every other part gets a free row id in newIds(index) ("" = keeps
+' its own), so it becomes a row of its own.
+' rowBadge and rowText map row id -> part; usedIds collects every row id.
+Private Sub PairNotesParts(ByVal parts As Collection, ByVal rowBadge As Object, ByVal rowText As Object, _
+                           ByVal usedIds As Object, ByRef newIds() As String)
+    Dim partCount As Long
+    partCount = parts.Count
+    ReDim newIds(0 To partCount)
+    If partCount = 0 Then Exit Sub
+    Dim roles() As String
+    Dim ids() As String
+    Dim kept() As Boolean
+    ReDim roles(1 To partCount)
+    ReDim ids(1 To partCount)
+    ReDim kept(1 To partCount)
+    Dim idx As Long
+    Dim j As Long
+    Dim k As Long
+    Dim bestB As Long
+    Dim bestT As Long
+    For idx = 1 To partCount
+        roles(idx) = NotesRole(parts(idx))
+        ids(idx) = parts(idx).Tags(cNOTES_ROW_TAG)
+        usedIds(ids(idx)) = True
+    Next idx
+
+    ' idx is the first part with its row id, so every other one is after it.
+    For idx = 1 To partCount
+        If ids(idx) <> "" And Not rowBadge.Exists(ids(idx)) And Not rowText.Exists(ids(idx)) Then
+            bestB = 0
+            bestT = 0
+            For j = idx To partCount
+                If roles(j) = "badge" And ids(j) = ids(idx) Then
+                    For k = idx To partCount
+                        If roles(k) = "text" And ids(k) = ids(idx) Then
+                            If bestB = 0 Then
+                                bestB = j
+                                bestT = k
+                            ElseIf PairBeats(parts(j), parts(k), parts(bestB), parts(bestT), ids(idx)) Then
+                                bestB = j
+                                bestT = k
+                            End If
+                        End If
+                    Next k
+                End If
+            Next j
+            If bestB = 0 Then
+                ' No badge and text box pair: only badges, or only text boxes.
+                For j = idx To partCount
+                    If ids(j) = ids(idx) Then
+                        If roles(j) = "badge" Then
+                            If bestB = 0 Then
+                                bestB = j
+                            ElseIf BadgeBeats(parts(j), parts(bestB), ids(idx)) Then
+                                bestB = j
+                            End If
+                        ElseIf roles(j) = "text" Then
+                            If bestT = 0 Then
+                                bestT = j
+                            ElseIf parts(j).Top < parts(bestT).Top Then
+                                bestT = j
+                            End If
+                        End If
+                    End If
+                Next j
+            End If
+            If bestB > 0 Then
+                kept(bestB) = True
+                rowBadge.Add ids(idx), parts(bestB)
+            End If
+            If bestT > 0 Then
+                kept(bestT) = True
+                rowText.Add ids(idx), parts(bestT)
+            End If
+        End If
+    Next idx
+
+    For idx = 1 To partCount
+        If Not kept(idx) Then
+            If roles(idx) = "badge" Then
+                newIds(idx) = FreeRowId(NotesRowIdLabel(Trim$(parts(idx).TextFrame.TextRange.Text)), usedIds)
+                rowBadge.Add newIds(idx), parts(idx)
+            Else
+                newIds(idx) = FreeRowId(NotesRowIdLabel(ids(idx)), usedIds)
+                rowText.Add newIds(idx), parts(idx)
+            End If
+        End If
+    Next idx
+End Sub
+
+' Badge b1 with text box t1 is a better row than b2 with t2: they sit closer
+' together; at the same distance, the badge text matches the row id; then the
+' higher badge, then the higher text box.
+Private Function PairBeats(ByVal b1 As Shape, ByVal t1 As Shape, ByVal b2 As Shape, ByVal t2 As Shape, _
+                           ByVal rowId As String) As Boolean
+    Dim g1 As Single
+    Dim g2 As Single
+    g1 = PairGap(b1, t1)
+    g2 = PairGap(b2, t2)
+    If Abs(g1 - g2) > 0.5 Then
+        PairBeats = (g1 < g2)
+    ElseIf BadgeMatchesRow(b1, rowId) <> BadgeMatchesRow(b2, rowId) Then
+        PairBeats = BadgeMatchesRow(b1, rowId)
+    ElseIf Abs(b1.Top - b2.Top) > 0.5 Then
+        PairBeats = (b1.Top < b2.Top)
+    Else
+        PairBeats = (t1.Top < t2.Top - 0.5)
+    End If
+End Function
+
+Private Function BadgeBeats(ByVal b1 As Shape, ByVal b2 As Shape, ByVal rowId As String) As Boolean
+    If BadgeMatchesRow(b1, rowId) <> BadgeMatchesRow(b2, rowId) Then
+        BadgeBeats = BadgeMatchesRow(b1, rowId)
+    Else
+        BadgeBeats = (b1.Top < b2.Top - 0.5)
+    End If
+End Function
+
+' How far a badge is from its place in a row beside a text box (its middle
+' level with the text box, its right edge cNOTES_GAP left of it): 0 there.
+' Badges are centred in their column, so a narrow badge laid out beside the
+' text sits further left than cNOTES_GAP; a badge reaching into the text box or
+' right of it is put behind every badge left of it.
+Private Function PairGap(ByVal badge As Shape, ByVal textShp As Shape) As Single
+    Dim mid As Single
+    Dim dy As Single
+    mid = badge.Top + badge.Height / 2
+    If mid < textShp.Top Then
+        dy = textShp.Top - mid
+    ElseIf mid > textShp.Top + textShp.Height Then
+        dy = mid - (textShp.Top + textShp.Height)
+    End If
+    PairGap = Abs(badge.Left + badge.Width + cNOTES_GAP - textShp.Left) + dy
+    If badge.Left + badge.Width > textShp.Left + 0.5 Then PairGap = PairGap + cNOTES_OVERLAP_PENALTY
+End Function
+
+Private Function BadgeMatchesRow(ByVal badge As Shape, ByVal rowId As String) As Boolean
+    BadgeMatchesRow = (StrComp(Trim$(badge.TextFrame.TextRange.Text), NotesRowIdLabel(rowId), vbBinaryCompare) = 0)
+End Function
+
+' Builds or updates the notes box on one slide and returns its group (Nothing
+' when the slide is skipped). added counts the rows made, repaired the rows
+' that got a lost badge copy or text box back. A whole box is lined up inside
+' its group; otherwise the box is ungrouped and grouped again, and its
+' animation is set again (reapplied counts the effects, notKept the ones that
+' could not be carried over: click triggers, or a failed restore).
+Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, ByRef added As Long, _
+                               ByRef repaired As Long, ByRef reapplied As Long, ByRef notKept As Long, _
+                               ByRef noRoom As Boolean) As Shape
+    Dim labels() As String
+    Dim badges() As Shape
+    Dim n As Long
+    Call CollectSlideBadges(sld, labels, badges, n)
+
+    Dim grp As Shape
+    Dim frame As Shape
+    Dim effects As Collection
+    Dim altText As String
+    Dim inPlace As Boolean
+    Set effects = New Collection
+    Select Case FindNotesBox(sld, grp, frame)
+        Case 0
+            If n = 0 Then Exit Function
+            Set frame = CreateNotesFrame(sld)
+            addMissing = True
+        Case 1
+            inPlace = NotesBoxIsWhole(sld, grp, frame, addMissing, labels, n)
+            If Not inPlace Then
+                Set effects = UngroupNotesGroups(sld, notKept, altText)
+                Set frame = TopLevelNotesShape(sld, "frame")
+                If frame Is Nothing Then Set frame = CreateNotesFrame(sld)
+            End If
+        Case Else
+            Exit Function
+    End Select
+
+    ' Rows already there, paired the way the question was worked out
+    ' (PairNotesParts); a part that had to give up its row id gets a new one.
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim present As Object
+    Dim usedIds As Object
+    Set rowBadge = CreateObject("Scripting.Dictionary")
+    Set rowText = CreateObject("Scripting.Dictionary")
+    Set present = CreateObject("Scripting.Dictionary")
+    Set usedIds = CreateObject("Scripting.Dictionary")
+    Dim parts As Collection
+    Dim newIds() As String
+    Dim partIdx As Long
+    Dim rowId As String
+    Set parts = CollectNotesParts(sld)
+    Call PairNotesParts(parts, rowBadge, rowText, usedIds, newIds)
+    For partIdx = 1 To parts.Count
+        If newIds(partIdx) <> "" Then
+            parts(partIdx).Tags.Add cNOTES_ROW_TAG, newIds(partIdx)
+            repaired = repaired + 1
+        End If
+    Next partIdx
+    Dim rowKey As Variant
+    For Each rowKey In rowBadge.Keys
+        present(Trim$(rowBadge(rowKey).TextFrame.TextRange.Text)) = True
+    Next rowKey
+
+    ' A row that lost a part (its text box or its badge copy was deleted) gets
+    ' the part back; the part still there, and any text in it, is kept.
+    Dim rowLabel As String
+    Dim srcBadge As Shape
+    Dim srcIndex As Long
+    Dim rowBadgeList As Variant
+    For Each rowKey In rowBadge.Keys
+        If Not rowText.Exists(rowKey) Then
+            rowText.Add rowKey, CreateNotesText(sld, Trim$(rowBadge(rowKey).TextFrame.TextRange.Text), CStr(rowKey))
+            repaired = repaired + 1
+        End If
+    Next rowKey
+    ' First the rows whose badge is on the slide, then the rest from any copy in
+    ' the box (which the first pass may have just made), so every row that can
+    ' get its copy gets it in this run and a later run has nothing to repair.
+    Dim copyPass As Long
+    For copyPass = 1 To 2
+        For Each rowKey In rowText.Keys
+            If Not rowBadge.Exists(rowKey) Then
+                rowLabel = NotesRowIdLabel(CStr(rowKey))
+                Set srcBadge = Nothing
+                srcIndex = LabelIndex(rowLabel, labels, n)
+                If srcIndex >= 0 Then
+                    Set srcBadge = badges(srcIndex)
+                ElseIf copyPass = 2 And rowBadge.Count > 0 Then
+                    rowBadgeList = rowBadge.Items
+                    Set srcBadge = rowBadgeList(0)
+                End If
+                If Not srcBadge Is Nothing Then
+                    rowBadge.Add rowKey, CreateNotesBadge(sld, srcBadge, rowLabel, CStr(rowKey))
+                    present(rowLabel) = True
+                    repaired = repaired + 1
+                End If
+            End If
+        Next rowKey
+    Next copyPass
+
+    Dim i As Long
+    If addMissing And n > 0 Then
+        Dim order() As Long
+        order = OrderByLabel(labels, n)
+        For i = 0 To n - 1
+            If Not present.Exists(labels(order(i))) Then
+                rowId = FreeRowId(labels(order(i)), usedIds)
+                rowBadge.Add rowId, CreateNotesBadge(sld, badges(order(i)), labels(order(i)), rowId)
+                rowText.Add rowId, CreateNotesText(sld, labels(order(i)), rowId)
+                present(labels(order(i))) = True
+                added = added + 1
+            End If
+        Next i
+    End If
+
+    ' Rows in badge order. Every badge row has its text box by now; a text box
+    ' whose badge could not be copied (no badge left to copy from) is laid out
+    ' without one, so no description is left out.
+    Dim rowCount As Long
+    Dim rowLabelArr() As String
+    Dim rowBadgeArr() As Shape
+    Dim rowTextArr() As Shape
+    ReDim rowLabelArr(0 To rowText.Count)
+    ReDim rowBadgeArr(0 To rowText.Count)
+    ReDim rowTextArr(0 To rowText.Count)
+    For Each rowKey In rowText.Keys
+        Set rowTextArr(rowCount) = rowText(rowKey)
+        If rowBadge.Exists(rowKey) Then
+            Set rowBadgeArr(rowCount) = rowBadge(rowKey)
+            rowLabelArr(rowCount) = Trim$(rowBadgeArr(rowCount).TextFrame.TextRange.Text)
+        Else
+            Set rowBadgeArr(rowCount) = Nothing
+            rowLabelArr(rowCount) = NotesRowIdLabel(CStr(rowKey))
+        End If
+        rowCount = rowCount + 1
+    Next rowKey
+    noRoom = Not LayoutNotesRows(frame, rowLabelArr, rowBadgeArr, rowTextArr, rowCount)
+
+    If inPlace Then
+        Set BuildNotesBox = grp
+        Exit Function
+    End If
+    Set BuildNotesBox = GroupNotesParts(sld)
+    If Not BuildNotesBox Is Nothing Then
+        If altText <> "" Then BuildNotesBox.AlternativeText = altText
+        reapplied = reapplied + effects.Count
+        notKept = notKept + RestoreNotesEffects(sld, BuildNotesBox, effects)
+    End If
+End Function
+
+' Animation on a notes box group is lost when the group is undone (checked in
+' PowerPoint), so the main-sequence effects of all the groups are recorded
+' before any is undone, in sequence order: index, effect type, trigger,
+' duration, delay, exit, direction. Effects in a click-trigger sequence that
+' animate a group or are started by clicking it are counted in notKept.
+Private Sub RecordNotesEffects(ByVal sld As Slide, ByVal groups As Collection, ByVal effects As Collection, _
+                               ByRef notKept As Long)
+    If groups.Count = 0 Then Exit Sub
+    Dim groupIds As Object
+    Set groupIds = CreateObject("Scripting.Dictionary")
+    Dim grp As Shape
+    For Each grp In groups
+        groupIds(CStr(grp.Id)) = True
+    Next grp
+
+    On Error Resume Next
+    Dim ms As Sequence
+    Set ms = sld.TimeLine.MainSequence
+    ' Ids are read into a variable first: under Resume Next a failing If
+    ' condition would run the If body.
+    Dim i As Long
+    Dim dirValue As Long
+    Dim effShapeId As String
+    Dim trigId As String
+    For i = 1 To ms.Count
+        effShapeId = ""
+        effShapeId = CStr(ms(i).Shape.Id)
+        If groupIds.Exists(effShapeId) Then
+            dirValue = -1
+            dirValue = ms(i).EffectParameters.Direction
+            Err.Clear
+            effects.Add Array(i, ms(i).EffectType, ms(i).Timing.TriggerType, ms(i).Timing.Duration, _
+                              ms(i).Timing.TriggerDelayTime, ms(i).Exit, dirValue)
+            ' A setting that could not be read leaves the effect unrecorded; it
+            ' is lost with the group, so it is counted, not skipped silently.
+            If Err.Number <> 0 Then notKept = notKept + 1
+            Err.Clear
+        End If
+    Next i
+
+    Dim seqIdx As Long
+    Dim seq As Sequence
+    For seqIdx = 1 To sld.TimeLine.InteractiveSequences.Count
+        Set seq = sld.TimeLine.InteractiveSequences(seqIdx)
+        For i = 1 To seq.Count
+            effShapeId = ""
+            effShapeId = CStr(seq(i).Shape.Id)
+            trigId = ""
+            trigId = CStr(seq(i).Timing.TriggerShape.Id)
+            If groupIds.Exists(effShapeId) Or groupIds.Exists(trigId) Then notKept = notKept + 1
+        Next i
+    Next seqIdx
+End Sub
+
+' Puts the recorded effects back on the new group, in sequence order; returns
+' how many could not be put back as recorded (not added, or its place or a
+' setting did not take). An effect that could not be added moves every later
+' one up by one place, as it would have been missing from the sequence. Once
+' one is added but cannot be put in its place, the places of the later ones
+' cannot be trusted either, so they are counted too.
+Private Function RestoreNotesEffects(ByVal sld As Slide, ByVal grp As Shape, ByVal effects As Collection) As Long
+    Dim rec As Variant
+    Dim eff As Effect
+    Dim target As Long
+    Dim missingSoFar As Long
+    Dim misplaced As Boolean
+    Dim settled As Boolean
+    Dim idxNow As Long
+    Dim trigNow As Long
+    For Each rec In effects
+        target = rec(0) - missingSoFar
+        On Error Resume Next
+        Set eff = Nothing
+        Set eff = sld.TimeLine.MainSequence.AddEffect(grp, rec(1), msoAnimateLevelNone, rec(2), target)
+        If eff Is Nothing Then
+            missingSoFar = missingSoFar + 1
+            RestoreNotesEffects = RestoreNotesEffects + 1
+        Else
+            Err.Clear
+            ' AddEffect puts the effect last when the index equals the count
+            ' (checked in PowerPoint), so it is moved to its place.
+            If eff.Index <> target Then eff.MoveTo target
+            eff.Timing.Duration = rec(3)
+            eff.Timing.TriggerDelayTime = rec(4)
+            eff.Exit = rec(5)
+            If rec(6) >= 0 Then eff.EffectParameters.Direction = rec(6)
+            settled = (Err.Number = 0)
+            ' Read back into a variable: under Resume Next a failing read
+            ' would leave settled as it was.
+            idxNow = -1
+            idxNow = eff.Index
+            trigNow = -1
+            trigNow = eff.Timing.TriggerType
+            If idxNow <> target Then misplaced = True
+            If settled Then settled = (idxNow = target And trigNow = rec(2) And Not misplaced)
+            If Not settled Then RestoreNotesEffects = RestoreNotesEffects + 1
+        End If
+        On Error GoTo 0
+    Next rec
+End Function
+
+Private Function TopLevelNotesShape(ByVal sld As Slide, ByVal role As String) As Shape
+    Dim shp As Shape
+    For Each shp In sld.Shapes
+        If NotesRole(shp) = role Then
+            Set TopLevelNotesShape = shp
+            Exit Function
+        End If
+    Next shp
+End Function
+
+' Frame in the right 30%: under the PL Tools title divider when there is one.
+Private Function CreateNotesFrame(ByVal sld As Slide) As Shape
+    Dim slideW As Single
+    slideW = sld.Parent.PageSetup.SlideWidth
+    Dim leftPos As Single
+    Dim topPos As Single
+    leftPos = slideW * cNOTES_LEFT_RATIO
+    Dim dividerY As Single
+    dividerY = FindTitleSeparatorY(sld)
+    If dividerY >= 0 Then
+        topPos = dividerY + cNOTES_BELOW_DIVIDER
+    Else
+        topPos = cNOTES_MARGIN
+    End If
+
+    Dim shp As Shape
+    Set shp = sld.Shapes.AddShape(msoShapeRectangle, leftPos, topPos, slideW - cNOTES_MARGIN - leftPos, 2 * cNOTES_PAD)
+    shp.Name = "PL_NotesFrame"
+    shp.Tags.Add cNOTES_TAG, "frame"
+    shp.Fill.Visible = msoFalse
+    shp.Line.Visible = msoTrue
+    shp.Line.ForeColor.RGB = RGB(0, 0, 0)
+    shp.Line.Weight = cNOTES_LINE_WEIGHT
+    shp.Line.DashStyle = msoLineSolid
+    shp.Shadow.Visible = msoFalse
+    Set CreateNotesFrame = shp
+End Function
+
+' A copy of a slide badge for a notes row: same shape, size, colors and text.
+Private Function CreateNotesBadge(ByVal sld As Slide, ByVal src As Shape, ByVal label As String, ByVal rowId As String) As Shape
+    Dim shapeType As Long
+    shapeType = msoShapeOval
+    On Error Resume Next
+    shapeType = src.AutoShapeType
+    If shapeType <> msoShapeRoundedRectangle Then shapeType = msoShapeOval
+    On Error GoTo 0
+
+    Dim shp As Shape
+    Set shp = sld.Shapes.AddShape(shapeType, 0, 0, src.Width, src.Height)
+    shp.Name = "PL_NotesBadge_" & label
+    shp.Tags.Add cNOTES_TAG, "badge"
+    shp.Tags.Add cNOTES_ROW_TAG, rowId
+    If shapeType = msoShapeRoundedRectangle Then
+        On Error Resume Next
+        shp.Adjustments(1) = src.Adjustments(1)
+        On Error GoTo 0
+    End If
+    shp.Line.Visible = msoFalse
+    shp.Shadow.Visible = msoFalse
+    shp.Fill.Visible = msoTrue
+    shp.Fill.Solid
+    shp.Fill.ForeColor.RGB = src.Fill.ForeColor.RGB
+    With shp.TextFrame
+        .AutoSize = ppAutoSizeNone
+        .WordWrap = msoFalse
+        .MarginLeft = 0
+        .MarginRight = 0
+        .MarginTop = 0
+        .MarginBottom = 0
+        .VerticalAnchor = msoAnchorMiddle
+        With .TextRange
+            .Text = label
+            .ParagraphFormat.Alignment = ppAlignCenter
+            .Font.Name = src.TextFrame.TextRange.Font.Name
+            .Font.Bold = msoTrue
+            .Font.Size = src.TextFrame.TextRange.Font.Size
+            .Font.Color.RGB = src.TextFrame.TextRange.Font.Color.RGB
+        End With
+    End With
+    Set CreateNotesBadge = shp
+End Function
+
+' An empty description box in the company fonts (Apply Font settings), 11 pt.
+Private Function CreateNotesText(ByVal sld As Slide, ByVal label As String, ByVal rowId As String) As Shape
+    Dim shp As Shape
+    Set shp = sld.Shapes.AddTextbox(msoTextOrientationHorizontal, 0, 0, 100, 20)
+    shp.Name = "PL_NotesText_" & label
+    shp.Tags.Add cNOTES_TAG, "text"
+    shp.Tags.Add cNOTES_ROW_TAG, rowId
+    With shp.TextFrame
+        .WordWrap = msoTrue
+        .AutoSize = ppAutoSizeShapeToFitText
+        .MarginLeft = 2
+        .MarginRight = 2
+        .MarginTop = 1
+        .MarginBottom = 1
+        .VerticalAnchor = msoAnchorTop
+        With .TextRange
+            .Text = ""
+            .ParagraphFormat.Alignment = ppAlignLeft
+            .Font.Size = cNOTES_FONT_SIZE
+            .Font.Bold = msoFalse
+            .Font.Color.RGB = RGB(0, 0, 0)
+            .Font.Name = TemplateKoreanFont()
+            .Font.NameFarEast = TemplateKoreanFont()
+            .Font.NameAscii = TemplateEnglishFont()
+            .Font.NameOther = TemplateEnglishFont()
+        End With
+    End With
+    Set CreateNotesText = shp
+End Function
+
+' Rows top to bottom inside the frame; the frame keeps its place and width and
+' takes the rows' height. Badges are centered in a column as wide as the widest
+' badge, so every text box starts at the same left edge with the same width.
+' A frame too narrow for cNOTES_MIN_TEXT_WIDTH widens, and moves left to stay
+' on the slide. A text box shorter than its badge is centered on it; a taller
+' one (a wrapped description) pushes the next row down. rowBadges(i) may be
+' Nothing (a row whose badge copy could not be made). Returns False when the
+' text column does not fit on the slide (a badge copy too wide), so the user
+' is told; the descriptions are kept and laid out anyway.
+Private Function LayoutNotesRows(ByVal frame As Shape, ByRef rowLabels() As String, ByRef rowBadges() As Shape, _
+                                 ByRef rowTexts() As Shape, ByVal rowCount As Long) As Boolean
+    Dim i As Long
+    Dim colW As Single
+    For i = 0 To rowCount - 1
+        If Not rowBadges(i) Is Nothing Then
+            If rowBadges(i).Width > colW Then colW = rowBadges(i).Width
+        End If
+    Next i
+
+    Dim needW As Single
+    Dim slideW As Single
+    needW = 2 * cNOTES_PAD + colW + cNOTES_GAP + cNOTES_MIN_TEXT_WIDTH
+    slideW = frame.Parent.Parent.PageSetup.SlideWidth
+    If frame.Width < needW Then frame.Width = needW
+    If frame.Width > slideW Then frame.Width = slideW
+    If frame.Left + frame.Width > slideW Then frame.Left = slideW - frame.Width
+    If frame.Left < 0 Then frame.Left = 0
+
+    Dim leftEdge As Single
+    Dim textLeft As Single
+    Dim w As Single
+    Dim y As Single
+    leftEdge = frame.Left + cNOTES_PAD
+    textLeft = leftEdge + colW + cNOTES_GAP
+    w = frame.Left + frame.Width - cNOTES_PAD - textLeft
+    ' A badge stretched nearly as wide as the slide leaves no room inside the
+    ' frame: the text keeps its minimum width (it runs past the frame) rather
+    ' than getting a width PowerPoint refuses.
+    If w < cNOTES_MIN_TEXT_WIDTH Then w = cNOTES_MIN_TEXT_WIDTH
+    y = frame.Top + cNOTES_PAD
+
+    If rowCount > 0 Then
+        Dim order() As Long
+        order = OrderByLabel(rowLabels, rowCount)
+        Dim b As Shape
+        Dim t As Shape
+        Dim h As Single
+        Dim bH As Single
+        Dim rowH As Single
+        For i = 0 To rowCount - 1
+            Set b = rowBadges(order(i))
+            Set t = rowTexts(order(i))
+            bH = 0
+            If Not b Is Nothing Then
+                b.Left = leftEdge + (colW - b.Width) / 2
+                b.Top = y
+                bH = b.Height
+            End If
+            t.Left = textLeft
+            t.Width = w
+            h = t.Height
+            If h < bH Then
+                t.Top = y + (bH - h) / 2
+                rowH = bH
+            Else
+                t.Top = y
+                rowH = h
+            End If
+            y = y + rowH + cNOTES_ROW_GAP
+        Next i
+        y = y - cNOTES_ROW_GAP
+    End If
+    frame.Height = y + cNOTES_PAD - frame.Top
+    LayoutNotesRows = (textLeft + w <= slideW + 0.5)
+End Function
+
+' Groups every notes part on the slide (frame, rows, and any part left without
+' its partner) into PL_NotesBox, so the box moves as one.
+Private Function GroupNotesParts(ByVal sld As Slide) As Shape
+    Dim positions() As Variant
+    Dim rowCount As Long
+    ReDim positions(0 To sld.Shapes.Count)
+    Dim shp As Shape
+    For Each shp In sld.Shapes
+        Select Case NotesRole(shp)
+            Case "frame", "badge", "text"
+                positions(rowCount) = shp.ZOrderPosition
+                rowCount = rowCount + 1
+        End Select
+    Next shp
+    If rowCount < 2 Then Exit Function
+    ReDim Preserve positions(0 To rowCount - 1)
+
+    Dim grp As Shape
+    Set grp = sld.Shapes.Range(positions).Group
+    grp.Name = cNOTES_GROUP_NAME
+    grp.Tags.Add cNOTES_TAG, "group"
+    Set GroupNotesParts = grp
+End Function
+
+' =====================================================================
+' Highlight box (Manual > Add Highlight Box)
+' =====================================================================
+' A rectangle outline in the badge color, 1.5 pt, no fill, in the middle of the
+' slide being viewed; it is selected so it can be moved and resized at once.
+Public Sub AddHighlightBox()
+    Const cRoutine As String = "AddHighlightBox"
+    On Error GoTo ErrHandler
+
+    If Presentations.Count = 0 Then
+        PL_MsgBox "No presentation is currently open.", vbExclamation, "Highlight Box"
+        Exit Sub
+    End If
+
+    Dim win As DocumentWindow
+    Set win = ActiveWindow
+    Dim sld As Slide
+    On Error Resume Next
+    Set sld = win.View.Slide
+    On Error GoTo ErrHandler
+    If sld Is Nothing Then
+        PL_MsgBox "Open a slide in Normal view, then add the highlight box.", vbExclamation, "Highlight Box"
+        Exit Sub
+    End If
+
+    Dim slideW As Single
+    Dim slideH As Single
+    slideW = sld.Parent.PageSetup.SlideWidth
+    slideH = sld.Parent.PageSetup.SlideHeight
+    Dim w As Single
+    Dim h As Single
+    w = slideW * cHIGHLIGHT_WIDTH_RATIO
+    h = slideH * cHIGHLIGHT_HEIGHT_RATIO
+
+    PL_BeginUndoEntry
+    Dim shp As Shape
+    Set shp = sld.Shapes.AddShape(msoShapeRectangle, (slideW - w) / 2, (slideH - h) / 2, w, h)
+    shp.Name = cHIGHLIGHT_NAME
+    shp.Tags.Add cHIGHLIGHT_TAG, "1"
+    shp.Fill.Visible = msoFalse
+    shp.Line.Visible = msoTrue
+    shp.Line.ForeColor.RGB = Settings_HexToRGB(Settings_GetBadgeFillColor())
+    shp.Line.Weight = cHIGHLIGHT_WEIGHT
+    shp.Line.DashStyle = msoLineSolid
+    shp.Shadow.Visible = msoFalse
+
+    On Error Resume Next
+    shp.Select msoTrue
+    On Error GoTo ErrHandler
+    PL_ReportResult "Highlight box"
+    Exit Sub
+
+ErrHandler:
+    PL_MsgBox "Error #" & Err.Number & vbCrLf & Err.Description, vbCritical, cRoutine
+End Sub
 
 ' Configured English font, with sensible fallbacks.
 Private Function TemplateEnglishFont() As String
@@ -837,6 +2089,7 @@ End Function
 Private Function IsSecurityStampShape(ByVal shp As Shape, ByVal slideWidth As Single, _
                                       ByVal lineTop As Single) As Boolean
     On Error Resume Next
+    If NotesRole(shp) <> "" Then Exit Function
 
     If StrComp(Left$(shp.Name, Len(cSHAPE_SECURITY_STAMP)), cSHAPE_SECURITY_STAMP, vbTextCompare) = 0 Then
         IsSecurityStampShape = True
@@ -1351,6 +2604,7 @@ End Function
 Private Function IsFooterNumberTextBox(ByVal shp As Shape, ByVal slideWidth As Single, _
                                        ByVal slideHeight As Single) As Boolean
     If shp.Type <> msoTextBox Then Exit Function
+    If NotesRole(shp) <> "" Then Exit Function
     If StartsWithText(shp.Name, cSHAPE_SECTION_PAGE_NUM) Then
         IsFooterNumberTextBox = True
         Exit Function

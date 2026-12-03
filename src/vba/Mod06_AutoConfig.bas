@@ -13,9 +13,7 @@ Public Const cAUTO_TITLE_FONT_SIZE As Single = 18!
 Public Const cAUTO_RED_HIGHLIGHT_COLOR As String = "#DC3232"
 Public Const cAUTO_PAGE_NUMBER_FORMAT As Long = 1
 Public Const cAUTO_STAMP_COLOR As String = "#808080"
-Public Const cAUTO_BADGE_SHAPE As String = "circle"
 Public Const cAUTO_BADGE_FILL_COLOR As String = "#C00000"
-Public Const cAUTO_BADGE_TEXT_COLOR As String = "#FFFFFF"
 Public Const cAUTO_BADGE_SIZE As Single = 0.2!
 Public Const cAUTO_BADGE_STYLE As String = "number"
 

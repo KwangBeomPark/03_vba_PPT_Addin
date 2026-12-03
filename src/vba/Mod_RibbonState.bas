@@ -36,10 +36,8 @@ Private Const cPAGE_FORMAT_PREFIX As String = "tglPageFormat"
 Private Const cTITLE_COLOR_PREFIX As String = "tglTitleColor_"
 Private Const cHIGHLIGHT_COLOR_PREFIX As String = "tglHighlightColor_"
 Private Const cSTAMP_COLOR_PREFIX As String = "tglStampColor_"
-' Badge presets: shape or style name, color or size (hundredths of an inch) in the id.
-Private Const cBADGE_SHAPE_PREFIX As String = "tglBadgeShape_"
+' Badge presets: style name, color or size (hundredths of an inch) in the id.
 Private Const cBADGE_FILL_PREFIX As String = "tglBadgeFill_"
-Private Const cBADGE_TEXT_PREFIX As String = "tglBadgeText_"
 Private Const cBADGE_SIZE_PREFIX As String = "tglBadgeSize"
 Private Const cBADGE_STYLE_PREFIX As String = "tglBadgeStyle_"
 ' Font menus (Apply Font > Font Settings) are built at run time.
@@ -1077,36 +1075,26 @@ Private Sub InvalidatePageNumberFormatControls()
 End Sub
 
 ' =======================================================
-' Badge (Template Tools > Add Badge, Badge Settings)
+' Manual menu (Add Badge, Add Notes Box, Add Highlight Box, Badge Settings)
 ' =======================================================
 Public Sub OnAction_AddNumberBadge(control As IRibbonControl)
     Call BeginCommand
     Call AddNumberBadge
 End Sub
 
-Public Sub GetLabel_BadgeShape(control As IRibbonControl, ByRef returnedVal)
-    Call EnsureInitialized
-    If Settings_GetBadgeShape() = "square" Then
-        returnedVal = "Shape: Square"
-    Else
-        returnedVal = "Shape: Circle"
-    End If
+Public Sub OnAction_AddNotesBox(control As IRibbonControl)
+    Call BeginCommand
+    Call AddNotesBox
 End Sub
 
-Public Sub GetPressed_BadgeShape(control As IRibbonControl, ByRef returnedVal)
-    Call EnsureInitialized
-    returnedVal = (Mid$(control.Id, Len(cBADGE_SHAPE_PREFIX) + 1) = Settings_GetBadgeShape())
-End Sub
-
-Public Sub OnAction_BadgeShape(control As IRibbonControl, pressed As Boolean)
-    Call EnsureInitialized
-    Call Settings_SaveBadgeShape(Mid$(control.Id, Len(cBADGE_SHAPE_PREFIX) + 1))
-    Call InvalidateBadgeControls
+Public Sub OnAction_AddHighlightBox(control As IRibbonControl)
+    Call BeginCommand
+    Call AddHighlightBox
 End Sub
 
 Public Sub GetLabel_BadgeFill(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
-    returnedVal = "Background Color: " & ColorDisplayName(Settings_GetBadgeFillColor())
+    returnedVal = "Color: " & ColorDisplayName(Settings_GetBadgeFillColor())
 End Sub
 
 Public Sub GetPressed_BadgeFill(control As IRibbonControl, ByRef returnedVal)
@@ -1125,30 +1113,6 @@ Public Sub OnAction_BadgeFillCustom(control As IRibbonControl)
     Dim picked As Long
     If Not PL_PickColor(Settings_HexToRGB(Settings_GetBadgeFillColor()), picked) Then Exit Sub
     Call Settings_SaveBadgeFillColor(Settings_RGBToHex(picked))
-    Call InvalidateBadgeControls
-End Sub
-
-Public Sub GetLabel_BadgeText(control As IRibbonControl, ByRef returnedVal)
-    Call EnsureInitialized
-    returnedVal = "Font Color: " & ColorDisplayName(Settings_GetBadgeTextColor())
-End Sub
-
-Public Sub GetPressed_BadgeText(control As IRibbonControl, ByRef returnedVal)
-    Call EnsureInitialized
-    returnedVal = (StrComp("#" & Mid$(control.Id, Len(cBADGE_TEXT_PREFIX) + 1), Settings_GetBadgeTextColor(), vbTextCompare) = 0)
-End Sub
-
-Public Sub OnAction_BadgeText(control As IRibbonControl, pressed As Boolean)
-    Call EnsureInitialized
-    Call Settings_SaveBadgeTextColor("#" & Mid$(control.Id, Len(cBADGE_TEXT_PREFIX) + 1))
-    Call InvalidateBadgeControls
-End Sub
-
-Public Sub OnAction_BadgeTextCustom(control As IRibbonControl)
-    Call BeginCommand
-    Dim picked As Long
-    If Not PL_PickColor(Settings_HexToRGB(Settings_GetBadgeTextColor()), picked) Then Exit Sub
-    Call Settings_SaveBadgeTextColor(Settings_RGBToHex(picked))
     Call InvalidateBadgeControls
 End Sub
 
@@ -1193,18 +1157,6 @@ Public Sub OnAction_BadgeSize(control As IRibbonControl, pressed As Boolean)
     Call InvalidateBadgeControls
 End Sub
 
-Public Sub OnAction_BadgeSizeCustom(control As IRibbonControl)
-    Call BeginCommand
-    Dim entered As String
-    entered = InputBox("Enter the badge size in inches (0.1 to 1).", "Badge Size", CStr(Settings_GetBadgeSize()))
-    If StrPtr(entered) = 0 Or Trim$(entered) = "" Then Exit Sub
-    If Not Settings_SaveBadgeSize(entered) Then
-        PL_MsgBox "Badge size must be a number between 0.1 and 1 inch.", vbExclamation, "Badge Size"
-        Exit Sub
-    End If
-    Call InvalidateBadgeControls
-End Sub
-
 ' tglBadgeSize025 -> 0.25
 Private Function BadgeSizeFromId(ByVal controlId As String) As Single
     BadgeSizeFromId = CSng(Val(Mid$(controlId, Len(cBADGE_SIZE_PREFIX) + 1))) / 100!
@@ -1215,9 +1167,7 @@ Private Sub InvalidateBadgeControls()
 
     Dim controlIds As Variant
     Dim controlId As Variant
-    controlIds = Array("mnuBadgeShape", "tglBadgeShape_circle", "tglBadgeShape_square", _
-                       "mnuBadgeFill", "tglBadgeFill_C00000", "tglBadgeFill_404040", "tglBadgeFill_000000", _
-                       "mnuBadgeText", "tglBadgeText_FFFFFF", "tglBadgeText_000000", _
+    controlIds = Array("mnuBadgeFill", "tglBadgeFill_C00000", "tglBadgeFill_404040", "tglBadgeFill_000000", _
                        "mnuBadgeSize", "tglBadgeSize020", "tglBadgeSize025", "tglBadgeSize030", _
                        "mnuBadgeStyle", "tglBadgeStyle_number", "tglBadgeStyle_upper", "tglBadgeStyle_lower")
     For Each controlId In controlIds

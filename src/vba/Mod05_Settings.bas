@@ -35,10 +35,10 @@ Private Const cKEY_TITLE_FONT_SIZE As String = "TitleFontSize"
 Private Const cKEY_RED_HIGHLIGHT_COLOR As String = "RedHighlightColor"
 Private Const cKEY_PAGE_NUMBER_FORMAT As String = "PageNumberFormat"
 Private Const cKEY_STAMP_COLOR As String = "StampColor"
-' Badge (Template Tools > Badge Settings)
-Private Const cKEY_BADGE_SHAPE As String = "BadgeShape"
+' Badge (Manual > Badge Settings). Since 1.6.0 the badge is always a circle and
+' its number white or black by the fill color; old BadgeShape and
+' BadgeTextColor values are left in the registry and no longer read.
 Private Const cKEY_BADGE_FILL_COLOR As String = "BadgeFillColor"
-Private Const cKEY_BADGE_TEXT_COLOR As String = "BadgeTextColor"
 Private Const cKEY_BADGE_SIZE As String = "BadgeSize"
 Private Const cKEY_BADGE_STYLE As String = "BadgeStyle"
 ' Set to "1" once the Common values were copied into App_PPT.
@@ -379,24 +379,6 @@ Public Function Settings_SaveStampColor(ByVal colorText As String) As Boolean
 End Function
 
 ' ---- Badge --------------------------------------------------------------
-' Shape: "circle" or "square" (a rounded square).
-Public Function Settings_GetBadgeShape() As String
-    Dim sVal As String
-    sVal = LCase$(Trim$(GetSetting(cAPP_SUITE, cSEC_APP_PPT, cKEY_BADGE_SHAPE, "")))
-    If sVal = "circle" Or sVal = "square" Then
-        Settings_GetBadgeShape = sVal
-    Else
-        Settings_GetBadgeShape = cAUTO_BADGE_SHAPE
-    End If
-End Function
-
-Public Function Settings_SaveBadgeShape(ByVal shapeName As String) As Boolean
-    shapeName = LCase$(Trim$(shapeName))
-    If shapeName <> "circle" And shapeName <> "square" Then Exit Function
-    SaveSetting cAPP_SUITE, cSEC_APP_PPT, cKEY_BADGE_SHAPE, shapeName
-    Settings_SaveBadgeShape = True
-End Function
-
 ' Badge style: "number" (1, 2, 3), "upper" (A, B, C) or "lower" (a, b, c).
 Public Function Settings_GetBadgeStyle() As String
     Dim sVal As String
@@ -431,24 +413,6 @@ Public Function Settings_SaveBadgeFillColor(ByVal colorText As String) As Boolea
     If norm = "" Then Exit Function
     SaveSetting cAPP_SUITE, cSEC_APP_PPT, cKEY_BADGE_FILL_COLOR, norm
     Settings_SaveBadgeFillColor = True
-End Function
-
-Public Function Settings_GetBadgeTextColor() As String
-    Dim sVal As String
-    sVal = Settings_NormalizeHexColor(Trim$(GetSetting(cAPP_SUITE, cSEC_APP_PPT, cKEY_BADGE_TEXT_COLOR, "")))
-    If sVal <> "" Then
-        Settings_GetBadgeTextColor = sVal
-    Else
-        Settings_GetBadgeTextColor = cAUTO_BADGE_TEXT_COLOR
-    End If
-End Function
-
-Public Function Settings_SaveBadgeTextColor(ByVal colorText As String) As Boolean
-    Dim norm As String
-    norm = Settings_NormalizeHexColor(Trim$(colorText))
-    If norm = "" Then Exit Function
-    SaveSetting cAPP_SUITE, cSEC_APP_PPT, cKEY_BADGE_TEXT_COLOR, norm
-    Settings_SaveBadgeTextColor = True
 End Function
 
 ' Badge width and height in inches (0.1 to 1).

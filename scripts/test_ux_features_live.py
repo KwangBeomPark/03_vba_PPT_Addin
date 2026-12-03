@@ -96,12 +96,15 @@ class DialogAutoDismisser:
                     names[pid] = process_image_name(pid)
                 if names[pid] != "POWERPNT.EXE":
                     return
+                title = win32gui.GetWindowText(hwnd)
+                if is_powerpoint_prompt(title):
+                    return
                 body = ""
                 try:
                     body = win32gui.GetWindowText(win32gui.GetDlgItem(hwnd, 0xFFFF))  # MessageBox text
                 except Exception:
                     pass
-                self.seen.append((win32gui.GetWindowText(hwnd), body))
+                self.seen.append((title, body))
                 win32gui.PostMessage(hwnd, win32con.WM_COMMAND, 1, 0)
                 win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)
             try:
@@ -120,18 +123,50 @@ def powerpoint_running():
     return "POWERPNT.EXE" in out.upper()
 
 
+# PowerPoint's own prompts (save changes, file pickers, alerts) are left to the
+# person at the keyboard: a presentation they open while a test runs joins the
+# test's PowerPoint, and answering its save prompt could throw away their work.
+# The add-in's message boxes never use these titles (Test-StaticChecks).
+POWERPOINT_OWN_TITLES = ("Microsoft PowerPoint", "Microsoft Office", "Save As", "Open")
+
+
+def is_powerpoint_prompt(title):
+    return any(title.startswith(t) for t in POWERPOINT_OWN_TITLES)
+
+
+def quit_if_empty(ppt):
+    """Quits PowerPoint only when no presentation is open (each test closes its
+    own). An open one, or a count that cannot be read, may be someone's work
+    opened into the test session: PowerPoint is left running and False returned."""
+    try:
+        if ppt.Presentations.Count:
+            return False
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        ppt.Quit()
+    except Exception as e:  # noqa: BLE001
+        print("[warn] Quit:", e)
+    return True
+
+
+LEFT_RUNNING = ("A presentation the test did not make is open in the test's PowerPoint, so PowerPoint "
+                "was left running. Save that work, close PowerPoint, and run the test again.")
+
+
 def wait_for_exit():
     """PowerPoint is single-instance: a session that has not fully exited would be
     reused by the next DispatchEx, carrying over the add-in's in-memory state.
-    Callers must Quit and drop every COM reference first."""
+    Callers must Quit and drop every COM reference first. PowerPoint is never
+    killed (it may hold someone's work): returns False if it is still running
+    after 20 s, so the caller can report it without hiding an error in flight."""
     gc.collect()
     for _ in range(40):
         if not powerpoint_running():
-            return
+            return True
         time.sleep(0.5)
-    print("[warn] PowerPoint did not exit after Quit; terminating it.")
-    subprocess.run(["taskkill", "/F", "/IM", "POWERPNT.EXE"], capture_output=True)
-    time.sleep(2)
+    print("[warn] PowerPoint did not exit within 20 s of Quit; it was left running.")
+    return False
 
 
 def start_powerpoint(ppam):
@@ -146,8 +181,10 @@ def start_powerpoint(ppam):
     others = [ppt.AddIns(i).Name for i in range(1, ppt.AddIns.Count + 1)
               if ppt.AddIns(i).Loaded and "PLTools" in ppt.AddIns(i).Name and ppt.AddIns(i).Name != name]
     if others:
-        ppt.Quit()
+        quit_ok = quit_if_empty(ppt)
         ppt = None
+        if not quit_ok:
+            raise SystemExit(LEFT_RUNNING)
         wait_for_exit()
         raise SystemExit(f"Another PL Tools add-in is also loaded ({others}); its ribbon would take over the "
                          "keytips. Run scripts/Register-Addin.ps1 so only the build under test auto-loads.")
@@ -161,12 +198,14 @@ def run_session(ppam, body):
     try:
         body(ppt, lambda macro, *a: ppt.Run(f"{name}!{macro}", *a))
     finally:
-        try:
-            ppt.Quit()
-        except Exception:
-            pass
+        # Recorded, not raised, so an error in flight is not hidden; the next
+        # session then stops at "PowerPoint is already running".
+        quit_ok = quit_if_empty(ppt)
         ppt = None
-        wait_for_exit()
+        if not quit_ok:
+            record("PowerPoint quits after the session", False, LEFT_RUNNING)
+        elif not wait_for_exit():
+            record("PowerPoint quits after the session", False, "still running after Quit")
 
 
 def red_chars(text_range):

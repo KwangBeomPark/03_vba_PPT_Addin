@@ -832,8 +832,7 @@ Assert-Check ($settingsWithoutMigration -notmatch '(?i)\b(?:GetSetting|SaveSetti
 foreach ($m in [regex]::Matches($settingsWithoutMigration, '(?i)GetSetting\s*\(\s*cAPP_SUITE,\s*(cSEC_\w+),\s*(cKEY_\w+)')) {
     $pair = "$($m.Groups[1].Value)|$($m.Groups[2].Value)"
     if ($pair -notin @('cSEC_APP_PPT|cKEY_SECURITY_STAMP_DEFAULT', 'cSEC_APP_PPT|cKEY_STAMP_COLOR',
-                       'cSEC_APP_PPT|cKEY_BADGE_SHAPE', 'cSEC_APP_PPT|cKEY_BADGE_FILL_COLOR',
-                       'cSEC_APP_PPT|cKEY_BADGE_TEXT_COLOR', 'cSEC_APP_PPT|cKEY_BADGE_SIZE',
+                       'cSEC_APP_PPT|cKEY_BADGE_FILL_COLOR', 'cSEC_APP_PPT|cKEY_BADGE_SIZE',
                        'cSEC_APP_PPT|cKEY_BADGE_STYLE')) {
         Assert-Check ($mapPairs.ContainsKey($pair)) "Getter value $pair has no migration entry, so an old value for it would be lost."
     }
@@ -1011,7 +1010,7 @@ Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@i
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuApplyFont']/*[local-name()='menu'][@id='mnuHighlightColor']")) 'Home > Apply Font must contain the Highlight Color menu.'
 $ribbonStateSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod_RibbonState.bas') -Raw -Encoding utf8
 $colorInvalidate = Get-ProcedureCode -Source $ribbonStateSource -Name 'InvalidateColorControls'
-foreach ($node in $ribbonXml.SelectNodes("//*[starts-with(@id,'tglTitleColor_') or starts-with(@id,'tglHighlightColor_') or starts-with(@id,'tglStampColor_') or starts-with(@id,'tglBadgeFill_') or starts-with(@id,'tglBadgeText_')]")) {
+foreach ($node in $ribbonXml.SelectNodes("//*[starts-with(@id,'tglTitleColor_') or starts-with(@id,'tglHighlightColor_') or starts-with(@id,'tglStampColor_') or starts-with(@id,'tglBadgeFill_')]")) {
     $id = $node.GetAttribute('id')
     Assert-Check ($id -match '_[0-9A-F]{6}$') "Color preset $id must end in an upper-case RRGGBB code."
 }
@@ -1091,25 +1090,166 @@ WScript.Echo out
     }
 }
 
-# Add Badge needs a local id for PowerPoint to invoke its VBA callback.
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='button'][@id='btnAddNumberBadge'][not(@idQ)][@onAction='OnAction_AddNumberBadge']")) 'Template Tools must contain Add Badge with the local id btnAddNumberBadge and its VBA callback.'
-foreach ($badgeMenu in 'mnuBadgeFill', 'mnuBadgeText', 'mnuBadgeShape', 'mnuBadgeSize', 'mnuBadgeStyle') {
-    Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuBadgeSettings']/*[local-name()='menu'][@id='$badgeMenu']")) "Badge Settings must contain $badgeMenu."
+# Manual menu (1.6.0): manual-making tools in one menu, in the Tools group's
+# second column above the update button. Add Badge keeps its local id (a
+# Quick Access Toolbar copy points at that id) and needs it for PowerPoint to
+# invoke its VBA callback.
+$toolsOrder = @($ribbonXml.SelectNodes("//*[local-name()='group'][@id='grpTools']/*") | ForEach-Object { $_.GetAttribute('id') })
+Assert-Check (($toolsOrder -join ',') -ceq 'mnuApplyFont,mnuTemplate,mnuPageNumbers,mnuManual,btnHomeCheckForUpdates') "Tools group order is $($toolsOrder -join ', ')."
+$manualMenu = $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuManual']")
+Assert-Check ($null -ne $manualMenu -and $manualMenu.GetAttribute('keytip') -ceq 'YD') 'Home > Tools must have the Manual menu with KeyTip YD.'
+$manualOrder = @($ribbonXml.SelectNodes("//*[local-name()='menu'][@id='mnuManual']/*") | ForEach-Object { $_.GetAttribute('id') })
+Assert-Check (($manualOrder -join ',') -ceq 'btnAddNumberBadge,btnAddNotesBox,btnAddHighlightBox,sepManualSettings,mnuBadgeSettings') "Manual menu order is $($manualOrder -join ', ')."
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuManual']/*[local-name()='button'][@id='btnAddNumberBadge'][not(@idQ)][@onAction='OnAction_AddNumberBadge']")) 'Manual must contain Add Badge with the local id btnAddNumberBadge and its VBA callback.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='btnAddNotesBox'][@onAction='OnAction_AddNotesBox']")) 'Add Notes Box must call OnAction_AddNotesBox.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='btnAddHighlightBox'][@onAction='OnAction_AddHighlightBox']")) 'Add Highlight Box must call OnAction_AddHighlightBox.'
+# Badge Settings keeps three choices: color, size, style. Shape (always a
+# circle), font color (white or black by the fill) and a typed size are gone.
+$badgeMenus = @($ribbonXml.SelectNodes("//*[local-name()='menu'][@id='mnuBadgeSettings']/*") | ForEach-Object { $_.GetAttribute('id') })
+Assert-Check (($badgeMenus -join ',') -ceq 'mnuBadgeFill,mnuBadgeSize,mnuBadgeStyle') "Badge Settings holds $($badgeMenus -join ', ')."
+foreach ($goneId in 'mnuBadgeText', 'mnuBadgeShape', 'btnBadgeSizeCustom', 'btnBadgeTextCustom', 'sepBadge') {
+    Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='$goneId']")) "$goneId was removed in 1.6.0 and is back."
 }
+Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[starts-with(@id,'tglBadgeShape_') or starts-with(@id,'tglBadgeText_')]")) 'The badge shape and font color presets were removed in 1.6.0.'
+Assert-Check ($allVbaSource -notmatch '\b(?:Settings_(?:Get|Save)Badge(?:Shape|TextColor)|cKEY_BADGE_(?:SHAPE|TEXT_COLOR)|cAUTO_BADGE_(?:SHAPE|TEXT_COLOR)|(?:GetLabel|GetPressed|OnAction)_Badge(?:Shape|Text)|OnAction_BadgeSizeCustom)\b') 'Nothing may read or write the removed badge shape, font color or typed size.'
 $badgeInvalidate = Get-ProcedureCode -Source $ribbonStateSource -Name 'InvalidateBadgeControls'
-foreach ($node in $ribbonXml.SelectNodes("//*[starts-with(@id,'tglBadge')] | //*[@id='mnuBadgeShape' or @id='mnuBadgeText' or @id='mnuBadgeFill' or @id='mnuBadgeSize' or @id='mnuBadgeStyle']")) {
+foreach ($node in $ribbonXml.SelectNodes("//*[starts-with(@id,'tglBadge')] | //*[@id='mnuBadgeFill' or @id='mnuBadgeSize' or @id='mnuBadgeStyle']")) {
     $id = $node.GetAttribute('id')
     Assert-Check ($badgeInvalidate -match ('"' + [regex]::Escape($id) + '"')) "InvalidateBadgeControls does not refresh $id."
 }
-$badgeCode = Get-ProcedureCode -Source (Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod04_Template.bas') -Raw -Encoding utf8) -Name 'NextBadgeNumber'
+$templateSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod04_Template.bas') -Raw -Encoding utf8
+$badgeCode = Get-ProcedureCode -Source $templateSource -Name 'NextBadgeNumber'
 Assert-Check ($badgeCode -match 'BadgeNumber\(selectedBadge\)\s*\+\s*1') 'A selected badge with a number n must give n + 1.'
 Assert-Check ($ribbonStateSource -match 'Call Badge_RestartSequence') 'Changing the badge style must restart the sequence at 1, A or a.'
+$createBadge = Get-ProcedureCode -Source $templateSource -Name 'CreateBadgeShape'
+Assert-Check ($createBadge -match 'AddShape\(msoShapeOval' -and $createBadge -notmatch 'msoShapeRoundedRectangle') 'New badges are always circles.'
+Assert-Check ($createBadge -match 'Font\.Color\.RGB = BadgeTextColorFor\(fillRgb\)') 'The badge number color must come from BadgeTextColorFor.'
+
+# Notes box: badge copies inside it must not count as slide badges (they would
+# change the next badge number); the look is fixed: 0.5 pt black outline, no
+# fill, 11 pt description text in the Apply Font fonts. It asks before adding
+# rows, and only then starts the undo entry.
+$isBadge = Get-ProcedureCode -Source $templateSource -Name 'IsBadgeShape'
+$notesGuard = $isBadge.IndexOf('If shp.Tags(cNOTES_TAG) <> "" Then Exit Function')
+Assert-Check ($notesGuard -ge 0 -and $notesGuard -lt $isBadge.IndexOf('IsBadgeShape = True')) 'IsBadgeShape must leave out notes-box parts before anything else.'
+Assert-Check ($templateSource -match 'Private Const cNOTES_LINE_WEIGHT As Single = 0\.5!' -and $templateSource -match 'Private Const cNOTES_FONT_SIZE As Single = 11!' -and $templateSource -match 'Private Const cNOTES_LEFT_RATIO As Single = 0\.7!') 'Notes box: 0.5 pt outline, 11 pt text, right 30%.'
+$notesFrame = Get-ProcedureCode -Source $templateSource -Name 'CreateNotesFrame'
+Assert-Check ($notesFrame -match 'Fill\.Visible = msoFalse' -and $notesFrame -match 'Line\.ForeColor\.RGB = RGB\(0, 0, 0\)' -and $notesFrame -match 'FindTitleSeparatorY') 'The notes frame has no fill, a black outline, and starts under a PL Tools divider.'
+$notesText = Get-ProcedureCode -Source $templateSource -Name 'CreateNotesText'
+foreach ($fontPart in 'NameFarEast = TemplateKoreanFont\(\)', 'NameAscii = TemplateEnglishFont\(\)', 'Size = cNOTES_FONT_SIZE', 'WordWrap = msoTrue', 'ppAutoSizeShapeToFitText') {
+    Assert-Check ($notesText -match $fontPart) "CreateNotesText must set $fontPart."
+}
+$notesMain = Get-ProcedureCode -Source $templateSource -Name 'AddNotesBox'
+$askPos = $notesMain.IndexOf('vbYesNoCancel')
+$undoPos = $notesMain.IndexOf('PL_BeginUndoEntry')
+$firstBuildPos = $notesMain.IndexOf('BuildNotesBox(')
+Assert-Check ($askPos -ge 0 -and $undoPos -gt $askPos) 'Add Notes Box must ask about missing rows before it changes anything.'
+Assert-Check ($firstBuildPos -gt $undoPos -and $notesMain.IndexOf('.Ungroup') -lt 0) 'Add Notes Box may change slides (BuildNotesBox) only after PL_BeginUndoEntry.'
+# No procedure on the notes box path may delete a shape: a row's text was written by someone.
+foreach ($notesProc in 'AddNotesBox', 'BuildNotesBox', 'NotesRowLabels', 'CollectNotesParts', 'PairNotesParts', 'PairBeats', 'BadgeBeats', 'PairGap', 'NotesBoxIsWhole', 'UngroupNotesGroups', 'RecordNotesEffects', 'RestoreNotesEffects', 'LayoutNotesRows', 'GroupNotesParts', 'CreateNotesFrame', 'CreateNotesBadge', 'CreateNotesText', 'TopLevelNotesShape') {
+    $notesProcCode = Get-ProcedureCode -Source $templateSource -Name $notesProc
+    Assert-Check ($notesProcCode -ne '' -and $notesProcCode -notmatch '\.Delete\b') "$notesProc must exist and must not delete shapes."
+}
+# Pass 1 (the question) and pass 2 (the build) must agree on which rows exist:
+# a text box whose badge copy was deleted still counts, and gets the copy back.
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'NotesRowLabels') -match 'NotesRowIdLabel' -and (Get-ProcedureCode -Source $templateSource -Name 'BuildNotesBox') -match 'NotesRowIdLabel') 'NotesRowLabels and BuildNotesBox must use the same row rule (NotesRowIdLabel).'
+# All text boxes share one column, whatever the badge sizes.
+$layoutRows = Get-ProcedureCode -Source $templateSource -Name 'LayoutNotesRows'
+Assert-Check ($layoutRows -match 't\.Left = textLeft' -and $layoutRows -match 't\.Width = w' -and $layoutRows -notmatch 't\.Left = leftEdge \+ b\.Width') 'Notes text boxes must share one left edge and width.'
+# Add Badge counts badges inside groups, but never notes box parts.
+$highestIn = Get-ProcedureCode -Source $templateSource -Name 'HighestBadgeIn'
+Assert-Check ($highestIn -match 'If NotesRole\(shp\) <> "" Then Exit Sub' -and $highestIn -match 'GroupItems' -and (Get-ProcedureCode -Source $templateSource -Name 'HighestBadgeNumber') -match 'HighestBadgeIn') 'The next badge number must look inside groups and skip notes boxes.'
+# A notes box whose frame was deleted is still the box (no duplicate rows);
+# the frame stays on the slide; a copied-in part with a taken row id gets its
+# own row; Page No. : Clear never deletes a notes text box.
+$findBox = Get-ProcedureCode -Source $templateSource -Name 'FindNotesBox'
+Assert-Check ($findBox -match 'Case "badge", "text"\s+partsInside = partsInside \+ 1' -and $findBox -match 'ElseIf parts > 0 Then') 'FindNotesBox must count rows without a frame as an existing box.'
+Assert-Check ($layoutRows -match 'SlideWidth' -and $layoutRows -match 'frame\.Left = slideW - frame\.Width') 'LayoutNotesRows must keep a widened frame on the slide.'
+# The question and the build pair rows the same way (PairNotesParts): a part
+# with a taken row id gets its own row, and which part keeps the id does not
+# depend on shape order: the badge and text box beside each other keep the id
+# (a description stays with the badge next to it), then badge text, then position.
+$pairParts = Get-ProcedureCode -Source $templateSource -Name 'PairNotesParts'
+$pairBeats = Get-ProcedureCode -Source $templateSource -Name 'PairBeats'
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'NotesRowLabels') -match 'Call PairNotesParts\(CollectNotesParts\(sld\)' -and (Get-ProcedureCode -Source $templateSource -Name 'BuildNotesBox') -match 'Call PairNotesParts\(parts') 'The question and the build must pair notes rows with PairNotesParts.'
+Assert-Check ($pairParts -match 'PairBeats\(' -and $pairParts -match 'BadgeBeats\(' -and $pairParts -match 'FreeRowId') 'PairNotesParts must choose the part that keeps a row id by position and content, and give the others free ids.'
+$gapTest = $pairBeats.IndexOf('If Abs(g1 - g2) > 0.5 Then')
+Assert-Check ($pairBeats -match 'g1 = PairGap\(b1, t1\)' -and $gapTest -ge 0 -and $gapTest -lt $pairBeats.IndexOf('BadgeMatchesRow')) 'PairBeats must put the badge beside the text box before the badge text.'
+# Cleanups that delete shapes by what they look like must leave notes box parts alone.
+foreach ($predicate in 'IsFooterNumberTextBox', 'IsSecurityStampShape') {
+    Assert-Check ((Get-ProcedureCode -Source $templateSource -Name $predicate) -match 'If NotesRole\(shp\) <> "" Then Exit Function') "$predicate must leave notes box parts alone."
+}
+# Ungrouping drops a group's animation (checked in PowerPoint). A whole box is
+# lined up inside its group, so nothing on the group is touched; only a box that
+# needs parts added is ungrouped, after the effects of every notes group are
+# recorded (one call, before any group is undone, so their order holds), and
+# what could not be put back is reported.
+$ungroupNotes = Get-ProcedureCode -Source $templateSource -Name 'UngroupNotesGroups'
+$buildNotes = Get-ProcedureCode -Source $templateSource -Name 'BuildNotesBox'
+$recordPos = $ungroupNotes.IndexOf('Call RecordNotesEffects(sld, found')
+Assert-Check ($recordPos -ge 0 -and $recordPos -lt $ungroupNotes.IndexOf('For Each shp In found') -and $recordPos -lt $ungroupNotes.IndexOf('.Ungroup')) 'UngroupNotesGroups must record the effects of all notes groups before it undoes any.'
+Assert-Check ($buildNotes -match 'inPlace = NotesBoxIsWhole\(' -and $buildNotes -match 'If Not inPlace Then\s+Set effects = UngroupNotesGroups' -and $buildNotes -match 'If inPlace Then\s+Set BuildNotesBox = grp') 'A whole notes box must be lined up inside its group, without ungrouping it.'
+Assert-Check ($buildNotes -match 'notKept = notKept \+ RestoreNotesEffects' -and $notesMain -match 'animSlides') 'Add Notes Box must report animation it set again or could not keep.'
+$restoreFx = Get-ProcedureCode -Source $templateSource -Name 'RestoreNotesEffects'
+Assert-Check ($restoreFx -match 'target = rec\(0\) - missingSoFar' -and $restoreFx -match 'If eff\.Index <> target Then eff\.MoveTo target' -and $restoreFx -match 'If Not settled Then RestoreNotesEffects = RestoreNotesEffects \+ 1') 'A restored effect must go to its recorded place (AddEffect may put it last; an effect not restored moves the later ones up), and one that did not settle must be counted.'
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'PairGap') -match 'Abs\(badge\.Left \+ badge\.Width \+ cNOTES_GAP - textShp\.Left\)') 'PairGap must measure from the badge place left of the text box, so a badge on top of the text never wins.'
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'NotesBoxIsWhole') -match 'If rowBadge\.Count > 0 Or LabelIndex\(') 'A text row with no badge to copy must not force the box to be ungrouped.'
+Assert-Check ($ungroupNotes -match 'altText = altText & vbCrLf & shp\.AlternativeText') 'Every notes group''s alt text must be carried to the new group.'
+Assert-Check ($buildNotes -match 'noRoom = Not LayoutNotesRows\(' -and $layoutRows -match 'LayoutNotesRows = \(textLeft \+ w <= slideW' -and $notesMain -match 'If noRoom Then noRoomSlides = JoinListItem\(' -and $notesMain -match 'If noRoomSlides <> "" Then note = JoinLines\(note, "Slide " & noRoomSlides & ": a badge copy in the notes box is too wide') 'Add Notes Box must tell the user when the descriptions have no room on the slide.'
+$recordFx = Get-ProcedureCode -Source $templateSource -Name 'RecordNotesEffects'
+Assert-Check ($recordFx -match 'Err\.Clear\s+effects\.Add Array\(' -and $recordFx -match 'ms\(i\)\.Exit, dirValue\)\s+(?:''[^
+]*\s+)*If Err\.Number <> 0 Then notKept = notKept \+ 1') 'An effect whose settings cannot be read must be counted as not kept, not skipped.'
+Assert-Check ($restoreFx -match 'If idxNow <> target Then misplaced = True' -and $restoreFx -match 'trigNow = rec\(2\) And Not misplaced\)') 'Once an effect cannot be put in its place, the later ones must be counted as not kept.'
+Assert-Check ($buildNotes -match 'For copyPass = 1 To 2' -and $buildNotes -match 'ElseIf copyPass = 2 And rowBadge\.Count > 0 Then') 'Badge copies from the slide must be made before copies from the box, in the same run.'
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'PairGap') -match 'If badge\.Left \+ badge\.Width > textShp\.Left \+ 0\.5 Then PairGap = PairGap \+ cNOTES_OVERLAP_PENALTY') 'A badge reaching into the text box must lose to a badge left of it.'
+Assert-Check ($layoutRows -match 'If frame\.Width > slideW Then frame\.Width = slideW') 'The notes frame must never be wider than the slide.'
+Assert-Check ($layoutRows -match 'If w < cNOTES_MIN_TEXT_WIDTH Then w = cNOTES_MIN_TEXT_WIDTH') 'Notes text boxes must never get a width below the minimum.'
+# The live tests answer the add-in's message boxes but leave PowerPoint's own
+# prompts (save changes ...) alone, told apart by title: no add-in message box
+# may use PowerPoint's titles.
+$ownTitle = [regex]::Match(($allVbaSource -replace ' _\r?\n\s*', ' '), '(?im)MsgBox\b[^\r\n]*,\s*"(Microsoft[^"]*|Save As[^"]*|Open[^"]*)"\s*\)?\s*$')
+Assert-Check (-not $ownTitle.Success) "A message box uses a PowerPoint dialog title the live tests leave alone: $($ownTitle.Value)"
+$highlight = Get-ProcedureCode -Source $templateSource -Name 'AddHighlightBox'
+Assert-Check ($templateSource -match 'Private Const cHIGHLIGHT_WEIGHT As Single = 1\.5!' -and $highlight -match 'Line\.ForeColor\.RGB = Settings_HexToRGB\(Settings_GetBadgeFillColor\(\)\)' -and $highlight -match 'Fill\.Visible = msoFalse') 'Highlight box: 1.5 pt outline in the badge color, no fill.'
+
+# Behavior test: number color on a badge fill (YIQ rule).
+if (Test-Path -LiteralPath $cscript) {
+    $textColorFn = [regex]::Match($templateSource, '(?ims)^Private\s+Function\s+BadgeTextColorFor\b.*?^End\s+Function\b').Value
+    Assert-Check ($textColorFn -ne '') 'BadgeTextColorFor was not found.'
+    # VBScript has no & (Long) suffix: &HFF& -> &HFF, 299& -> 299.
+    $textColorVbsFn = [regex]::Replace([regex]::Replace((Convert-VbaToVbs $textColorFn), '&H([0-9A-Fa-f]+)&', '&H$1'), '\b(\d+)&', '$1')
+    # Inputs in decimal (VBScript reads &HFFFF as -1): dark red C00000, dark
+    # gray, black, white, yellow, gray 128, light red FF6666, gray 127.
+    $textColorVbs = "Option Explicit`r`n" + $textColorVbsFn + "`r`n" + @'
+Dim out, c
+out = ""
+For Each c In Array(192, 4210752, 0, 16777215, 65535, 8421504, 6711039, 8355711)
+    out = out & Hex(BadgeTextColorFor(c)) & ";"
+Next
+WScript.Echo out
+'@
+    $textColorDir = Join-Path ([IO.Path]::GetTempPath()) ('pltools-textcolor-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $textColorDir | Out-Null
+    try {
+        $textColorPath = Join-Path $textColorDir 'textcolor.vbs'
+        [IO.File]::WriteAllText($textColorPath, $textColorVbs, [Text.Encoding]::ASCII)
+        $savedPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $textColorOut = (& $cscript //nologo $textColorPath 2>&1 | ForEach-Object { "$_" }) -join ' '
+        $ErrorActionPreference = $savedPreference
+        # Dark red, dark gray, black -> white; white, yellow, gray 128, light red -> black; gray 127 -> white.
+        Assert-Check ($textColorOut.Trim() -ceq 'FFFFFF;FFFFFF;FFFFFF;0;0;0;0;FFFFFF;') "Badge number color test: got '$($textColorOut.Trim())'."
+    }
+    finally {
+        Remove-Item -LiteralPath $textColorDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 
 # Template Tools order: Add Title, Clear Below, Title Settings | Add Stamp,
 # Clear Stamp, Stamp Settings. Apply Font has Font Settings. The Developer tab
 # keeps only the email settings.
 $templateOrder = @($ribbonXml.SelectNodes("//*[local-name()='menu'][@id='mnuTemplate']/*") | ForEach-Object { $_.GetAttribute('id') })
-$expectedTemplateOrder = @('btnAddSlideTitle', 'btnClearBelowTitle', 'mnuTitleSettings', 'sepTemplateContentTools', 'btnStampSecurity', 'btnClearSecurityStamp', 'mnuStampSettings', 'sepBadge', 'btnAddNumberBadge', 'mnuBadgeSettings')
+$expectedTemplateOrder = @('btnAddSlideTitle', 'btnClearBelowTitle', 'mnuTitleSettings', 'sepTemplateContentTools', 'btnStampSecurity', 'btnClearSecurityStamp', 'mnuStampSettings')
 Assert-Check (($templateOrder -join ',') -ceq ($expectedTemplateOrder -join ',')) "Template Tools order is $($templateOrder -join ', ')."
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='mnuStampSettings']/*[@id='btnStampText']")) 'Stamp Settings must contain the Stamp Text item.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='mnuStampSettings']/*[local-name()='menu'][@id='mnuStampColor']")) 'Stamp Settings must contain the Stamp Color menu.'
