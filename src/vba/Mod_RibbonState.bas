@@ -17,6 +17,7 @@ Public g_bAttachPPT As Boolean
 Public g_sSecurityStamp As String
 
 Private bInitialized As Boolean
+Private m_appEvents As Cls_AppEvents
 
 ' Last command's result text. Not shown on the ribbon (a status label there
 ' widened the Tools group); kept for the live tests, which read it through
@@ -67,8 +68,11 @@ Public Sub Ribbon_onLoad(ribbon As IRibbonUI)
     bInitialized = True
 
     ' Non-blocking: sends an async request at most once a day. The response is
-    ' picked up later by EnsureInitialized, which every ribbon callback calls.
+    ' picked up later by EnsureInitialized, which every ribbon callback calls,
+    ' and by the PowerPoint events below (a click on a slide or shape, another
+    ' window), so the Home-tab button shows a new version before PL Tools is used.
     Call Update_StartBackgroundCheck
+    Call RibbonState_HookAppEvents
 
     ' Invalidate to refresh UI
     If Not g_Ribbon Is Nothing Then
@@ -441,16 +445,37 @@ Public Sub OnAction_CheckForUpdates(control As IRibbonControl)
     Call Update_CheckForLatestRelease
 End Sub
 
-' Home-tab update button: always visible; the label names a newer version once one is known.
+' Home-tab update button: always visible; once a newer version is known it
+' reads New vX.Y.Z with a red "!" icon, so it stands out.
 Public Sub GetLabel_HomeUpdate(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
+    returnedVal = RibbonState_HomeUpdateLabel()
+End Sub
+
+Public Sub GetImage_HomeUpdate(control As IRibbonControl, ByRef returnedVal)
+    Call EnsureInitialized
+    ' An imageMso name: Office draws its built-in icon.
+    returnedVal = RibbonState_HomeUpdateImage()
+End Sub
+
+' The button's text and icon, apart from the callbacks so the live test can
+' read them without the poll every callback runs.
+Public Function RibbonState_HomeUpdateLabel() As String
     ' Short on purpose: a longer label widens the Tools group.
     If Update_IsNewerVersionKnown() Then
-        returnedVal = "Update v" & Update_GetKnownLatestVersion()
+        RibbonState_HomeUpdateLabel = "New v" & Update_GetKnownLatestVersion()
     Else
-        returnedVal = "Check Updates"
+        RibbonState_HomeUpdateLabel = "Check Updates"
     End If
-End Sub
+End Function
+
+Public Function RibbonState_HomeUpdateImage() As String
+    If Update_IsNewerVersionKnown() Then
+        RibbonState_HomeUpdateImage = "HighImportance"
+    Else
+        RibbonState_HomeUpdateImage = "Info"
+    End If
+End Function
 
 Public Sub GetLabel_CheckForUpdates(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
@@ -471,6 +496,17 @@ Public Sub OnAction_AutoUpdateCheck(control As IRibbonControl, pressed As Boolea
     Call Update_SetAutoCheckEnabled(pressed)
     If pressed Then Call Update_StartBackgroundCheck
     If Not g_Ribbon Is Nothing Then g_Ribbon.InvalidateControl "tglAutoUpdateCheck"
+End Sub
+
+' Once per session: PowerPoint events that pick up the background update check.
+Private Sub RibbonState_HookAppEvents()
+    On Error GoTo SafeExit
+    If Not m_appEvents Is Nothing Then Exit Sub
+    Set m_appEvents = New Cls_AppEvents
+    Set m_appEvents.App = Application
+    Exit Sub
+SafeExit:
+    Set m_appEvents = Nothing
 End Sub
 
 Public Sub RibbonState_InvalidateUpdateBadge()

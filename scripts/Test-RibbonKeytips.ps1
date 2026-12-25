@@ -33,7 +33,7 @@ foreach ($node in $ribbonXml.SelectNodes("//*[local-name()='tab'][@idMso='TabHom
 # Controls whose label comes from a callback, with every name that callback can
 # return (regular expressions). A new getLabel control must be added here.
 $dynamicLabelPatterns = @{
-    'GetLabel_HomeUpdate' = '^(?:Check Updates|Update v\d+\.\d+\.\d+)$'
+    'GetLabel_HomeUpdate' = '^(?:Check Updates|New v\d+\.\d+\.\d+)$'
 }
 $dynamicExpected = New-Object System.Collections.Generic.List[object]
 $setupFailures = New-Object System.Collections.Generic.List[string]

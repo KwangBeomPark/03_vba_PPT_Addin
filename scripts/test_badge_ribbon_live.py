@@ -12,8 +12,15 @@ the mouse pointer and that the new badge is selected.
 
 Usage (PowerPoint closed, nobody else using the PC: it brings PowerPoint to the
 front and sends keystrokes):
-    python scripts/test_badge_ribbon_live.py [--ppam release\\PLToolsPPTAddin-v1.6.0.ppam]
+    python scripts/test_badge_ribbon_live.py [--ppam release\\PLToolsPPTAddin-v1.6.1.ppam] [--mixed-scale]
 Default: the newest release\\PLToolsPPTAddin_v<x_y_z>.ppam.
+
+--mixed-scale reproduces two monitors with different display scales (100% and
+150%) on one monitor: it changes the Windows scale of the main display, starts
+PowerPoint, and puts the scale back before the badges are added. PowerPoint then
+runs on a display whose scale is not the one it started with, where Windows
+gives macros a scaled mouse position (up to 1.6.0 badges landed away from the
+pointer there).
 
 The add-in is loaded for this session under a scratch name
 (PLToolsPPTAddin_v9_9_7) so the installed PL Tools is untouched: installed
@@ -23,6 +30,7 @@ from inside PowerPoint (registry changes made by other processes are not seen
 by Office, and AddIns.Remove alone does not persist).
 """
 import argparse
+import ctypes
 import os
 import shutil
 import sys
@@ -67,6 +75,36 @@ def tap(pid, vk):
     time.sleep(0.45)
 
 
+def monitor_dpi():
+    """Effective DPI of the main display (96 = 100%, 144 = 150%)."""
+    x, y = ctypes.c_uint(), ctypes.c_uint()
+    monitor = win32api.MonitorFromPoint((0, 0), win32con.MONITOR_DEFAULTTOPRIMARY)
+    ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(int(monitor)), 0, ctypes.byref(x), ctypes.byref(y))
+    return x.value
+
+
+def get_scale_step():
+    """The main display's scale as steps from the one Windows recommends."""
+    step = ctypes.c_int()
+    if not ctypes.windll.user32.SystemParametersInfoW(0x009E, 0, ctypes.byref(step), 0):
+        raise SystemExit("Windows did not report the display scale; nothing was changed.")
+    return step.value
+
+
+def set_scale_step(step):
+    """Same setting as Settings > Display > Scale (SPI_SETLOGICALDPIOVERRIDE)."""
+    ctypes.windll.user32.SystemParametersInfoW(0x009F, ctypes.c_int(step), None, 1)
+    time.sleep(2)
+
+
+def use_other_scale(step, dpi):
+    for change in (2, -2, 1, -1):
+        set_scale_step(step + change)
+        if monitor_dpi() != dpi:
+            return
+    raise RuntimeError("The display scale could not be changed.")
+
+
 def add_badge_position(ppam):
     """The KeyTip of the Home-tab menu that holds Add Badge and the down-arrow
     presses from its first item to Add Badge, read from the ribbon inside the
@@ -84,7 +122,11 @@ def add_badge_position(ppam):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ppam", default=None)
+    ap.add_argument("--mixed-scale", action="store_true",
+                    help="briefly change the display scale to reproduce monitors with different scales")
     args = ap.parse_args()
+    # Real pixels in this script too, whatever the display scale.
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
     ppam = os.path.abspath(args.ppam) if args.ppam else live.latest_ppam()
     print(f"[info] add-in under test: {ppam}")
     menu_keytip, downs = add_badge_position(ppam)
@@ -92,10 +134,17 @@ def main():
     if live.powerpoint_running():
         raise SystemExit("PowerPoint is running; close it before running this test.")
     error = None
+    scale = (get_scale_step(), monitor_dpi()) if args.mixed_scale else None
     try:
-        run_test(ppam, menu_keytip, downs)
+        if scale:
+            use_other_scale(*scale)
+        run_test(ppam, menu_keytip, downs, scale)
     except Exception:  # noqa: BLE001
         error = traceback.format_exc()
+    finally:
+        if scale:  # also after Ctrl+C or a failed start; harmless when already back
+            set_scale_step(scale[0])
+            record("Display scale restored", (get_scale_step(), monitor_dpi()) == scale, f"{monitor_dpi()} dpi")
     # run_test has returned, so its PowerPoint objects are released and
     # PowerPoint can exit.
     try:
@@ -113,27 +162,35 @@ def main():
     sys.exit(1 if failed else 0)
 
 
-def run_test(ppam, menu_keytip, downs):
+def run_test(ppam, menu_keytip, downs, scale=None):
     tmp = tempfile.mkdtemp(prefix="badge-ribbon-")
+    SESSION["tmp"] = tmp
     copy = os.path.join(tmp, SCRATCH + ".ppam")
     shutil.copyfile(ppam, copy)
     ppt = win32com.client.DispatchEx("PowerPoint.Application")
-    ppt.Visible = True
-    time.sleep(2)
     SESSION.update(installed=None, tmp=tmp, quit=False)
     installed = {}
     run = lambda m, *x: ppt.Run(f"{SCRATCH}!{m}", *x)  # noqa: E731
     style = None
     pres = None
+    added = False
     # Everything below changes state that the finally block puts back, each
     # part on its own, even when setup fails half way.
     try:
+        ppt.Visible = True
+        time.sleep(2)
+        if scale:
+            started_at = monitor_dpi()
+            set_scale_step(scale[0])
+            record("PowerPoint started at another display scale", monitor_dpi() == scale[1] != started_at,
+                   f"started at {started_at} dpi, now {monitor_dpi()} dpi")
         installed = {ppt.AddIns(i).Name: (bool(ppt.AddIns(i).Loaded), bool(ppt.AddIns(i).AutoLoad))
                      for i in range(1, ppt.AddIns.Count + 1)}
         SESSION["installed"] = installed
         for n, (loaded, _) in installed.items():
             if loaded and n.lower().startswith(("pltoolspptaddin", "app03")):
                 ppt.AddIns(n).Loaded = False
+        added = True
         a = ppt.AddIns.Add(copy)
         a.Loaded = True
         a = None
@@ -196,20 +253,23 @@ def run_test(ppam, menu_keytip, downs):
                 print("[warn] closing the test presentation:", e)
             pres = None
         try:
-            for i in range(1, ppt.AddIns.Count + 1):
-                if ppt.AddIns(i).Name == SCRATCH:
-                    ppt.AddIns(SCRATCH).Loaded = False
-                    ppt.AddIns.Remove(SCRATCH)
-                    break
-            helper = ppt.Presentations.Add(False)
-            mod = helper.VBProject.VBComponents.Add(1)
-            key = "HKCU\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\AddIns\\" + SCRATCH + "\\"
-            mod.CodeModule.AddFromString(
-                'Function DelKey() As String\n  On Error Resume Next\n  CreateObject("WScript.Shell").RegDelete "'
-                + key + '"\n  DelKey = CStr(Err.Number)\nEnd Function\n')
-            ppt.Run(helper.Name + "!DelKey")
-            helper.Saved = True
-            helper.Close()
+            if added:
+                for i in range(1, ppt.AddIns.Count + 1):
+                    if ppt.AddIns(i).Name == SCRATCH:
+                        ppt.AddIns(SCRATCH).Loaded = False
+                        ppt.AddIns.Remove(SCRATCH)
+                        break
+                helper = ppt.Presentations.Add(False)
+                try:
+                    mod = helper.VBProject.VBComponents.Add(1)
+                    key = "HKCU\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\AddIns\\" + SCRATCH + "\\"
+                    mod.CodeModule.AddFromString(
+                        'Function DelKey() As String\n  On Error Resume Next\n  CreateObject("WScript.Shell").RegDelete "'
+                        + key + '"\n  DelKey = CStr(Err.Number)\nEnd Function\n')
+                    ppt.Run(helper.Name + "!DelKey")
+                finally:
+                    helper.Saved = True
+                    helper.Close()
         except Exception as e:  # noqa: BLE001
             print("[warn] removing the scratch add-in:", e)
         for n, (loaded, autoload) in installed.items():
@@ -226,6 +286,9 @@ def run_test(ppam, menu_keytip, downs):
 def finish_session():
     """After run_test has returned: waits for PowerPoint to exit, then checks in
     a fresh session that the add-ins list is back to the start state."""
+    if "quit" not in SESSION:  # PowerPoint never started; that error is recorded
+        shutil.rmtree(SESSION.get("tmp", ""), ignore_errors=True)
+        return
     if not SESSION.get("quit"):
         record("PowerPoint quits after the test", False, live.LEFT_RUNNING)
         return

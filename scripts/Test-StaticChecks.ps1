@@ -65,7 +65,9 @@ catch {
     throw "Ribbon XML could not be parsed: $($_.Exception.Message)"
 }
 
-$vbaFiles = Get-ChildItem -LiteralPath $vbaRoot -Filter '*.bas' -File | Sort-Object Name
+$vbaFiles = @(Get-ChildItem -LiteralPath $vbaRoot -File | Where-Object { $_.Extension -in '.bas', '.cls' } | Sort-Object Name)
+# Build-Addin.ps1 must import the same set, or a class module is left out of the add-in.
+Assert-Check ((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Build-Addin.ps1') -Raw) -match "Where-Object \{ \`$_\.Extension -in '\.bas', '\.cls' \}") 'Build-Addin.ps1 must import class modules (.cls) as well as .bas modules.'
 Assert-Check ($vbaFiles.Count -gt 0) 'No VBA modules were found.'
 
 $allVbaSource = ''
@@ -526,6 +528,14 @@ $notesSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod07_NotesEmail.ba
 $updateSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod08_Update.bas') -Raw -Encoding utf8
 Assert-Check ($commonSource -match 'PL_TryParseLongInRange') 'Bounded long parser is missing.'
 Assert-Check ($commonSource -notmatch 'app\.StatusBar') 'PowerPoint has no Application.StatusBar; progress is recorded through RibbonState_SetToolStatus.'
+# Office runs macros system DPI aware: without the switch GetCursorPos is scaled
+# on a monitor whose scale differs from the one PowerPoint started with.
+$cursorCode = Get-ProcedureCode -Source $commonSource -Name 'PL_GetCursorScreenPos'
+Assert-Check ($cursorCode -match 'On Error Resume Next\s+windowContext = GetWindowDpiAwarenessContext\(PL_PowerPointWindowHandle\(\)\)\s+If windowContext <> 0 Then previousContext = SetThreadDpiAwarenessContext\(windowContext\)\s+gotPosition = \(GetCursorPos\(pt\) <> 0\)\s+If previousContext <> 0 Then Call SetThreadDpiAwarenessContext\(previousContext\)\s+On Error GoTo 0') 'PL_GetCursorScreenPos must read the mouse position with the PowerPoint window''s DPI awareness and restore the thread right after.'
+$cursorCalls = @(Get-ChildItem -LiteralPath $vbaRoot -File | Where-Object { $_.Extension -in '.bas', '.cls' } | ForEach-Object {
+    (Remove-VbaComments -Source (Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8)) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*((Public|Private)\s+)?Declare\b' -and $_ -match '\bGetCursorPos\b' }
+})
+Assert-Check ($cursorCalls.Count -eq 1) 'Only PL_GetCursorScreenPos may call GetCursorPos.'
 Assert-Check ($commonSource -match 'app\.StartNewUndoEntry') 'PL_BeginUndoEntry must call Application.StartNewUndoEntry.'
 # Measured: status text longer than 25 characters widens Export & Tools and
 # makes PowerPoint collapse its own Home-tab groups.
@@ -781,8 +791,40 @@ if ($homeUpdateNode) {
     Assert-Check (-not $homeUpdateNode.HasAttribute('getVisible') -and -not $homeUpdateNode.HasAttribute('visible')) 'The Home-tab update button must always be visible.'
 }
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='btnUpdateAvailable']") -and $ribbonStateSource -notmatch 'btnUpdateAvailable|GetVisible_UpdateBadge|GetLabel_UpdateBadge') 'The old hide-until-newer update badge is still referenced.'
-$homeLabelBody = Get-ProcedureBody -Source $ribbonStateSource -Name 'GetLabel_HomeUpdate'
-Assert-Check ($null -ne $homeLabelBody -and $homeLabelBody -match 'Update_IsNewerVersionKnown\(\)' -and $homeLabelBody -match '"Update v" & Update_GetKnownLatestVersion\(\)' -and $homeLabelBody -match '"Check Updates"') 'GetLabel_HomeUpdate must show Update vX.Y.Z only while a newer version is known, else Check Updates.'
+$homeLabelBody = Get-ProcedureCode -Source $ribbonStateSource -Name 'RibbonState_HomeUpdateLabel'
+Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'GetLabel_HomeUpdate') -match 'returnedVal = RibbonState_HomeUpdateLabel\(\)') 'GetLabel_HomeUpdate must return RibbonState_HomeUpdateLabel.'
+Assert-Check ($null -ne $homeLabelBody -and $homeLabelBody -match 'If Update_IsNewerVersionKnown\(\) Then\s+RibbonState_HomeUpdateLabel = "New v" & Update_GetKnownLatestVersion\(\)\s+Else\s+RibbonState_HomeUpdateLabel = "Check Updates"') 'The Home-tab update button must read New vX.Y.Z only while a newer version is known, else Check Updates.'
+if ($homeUpdateNode) {
+    Assert-Check ($homeUpdateNode.GetAttribute('getImage') -eq 'GetImage_HomeUpdate' -and -not $homeUpdateNode.HasAttribute('imageMso') -and -not $homeUpdateNode.HasAttribute('image')) 'The Home-tab update button icon must come from GetImage_HomeUpdate only.'
+}
+Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'GetImage_HomeUpdate') -match 'returnedVal = RibbonState_HomeUpdateImage\(\)') 'GetImage_HomeUpdate must return RibbonState_HomeUpdateImage.'
+Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'RibbonState_HomeUpdateImage') -match 'If Update_IsNewerVersionKnown\(\) Then\s+RibbonState_HomeUpdateImage = "HighImportance"\s+Else\s+RibbonState_HomeUpdateImage = "Info"') 'The Home-tab update button must show the red HighImportance icon only while a newer version is known, else Info.'
+# The background answer must reach the button without a PL Tools ribbon click.
+$appEventsPath = Join-Path $vbaRoot 'Cls_AppEvents.cls'
+Assert-Check (Test-Path -LiteralPath $appEventsPath) 'Cls_AppEvents.cls (PowerPoint events that pick up the update check) is missing.'
+if (Test-Path -LiteralPath $appEventsPath) {
+    $appEventsSource = Get-Content -LiteralPath $appEventsPath -Raw -Encoding utf8
+    Assert-Check ($appEventsSource -match '(?m)^VERSION 1\.0 CLASS\s*$' -and $appEventsSource -match '(?m)^Public WithEvents App As Application\s*$') 'Cls_AppEvents must be a class module with Public WithEvents App As Application.'
+    # The whole declaration: PowerPoint ties a handler to its event by name and
+    # arguments, and a wrong one does not compile.
+    $handlers = [ordered]@{
+        'App_WindowSelectionChange' = '\(ByVal Sel As Selection\)'
+        'App_WindowActivate'        = '\(ByVal Pres As Presentation, ByVal Wn As DocumentWindow\)'
+        'App_AfterPresentationOpen' = '\(ByVal Pres As Presentation\)'
+        'App_AfterNewPresentation'  = '\(ByVal Pres As Presentation\)'
+    }
+    foreach ($handler in $handlers.Keys) {
+        Assert-Check ($appEventsSource -match ('(?m)^Private Sub ' + $handler + $handlers[$handler] + '\s*$')) "$handler must be declared Private Sub $handler with PowerPoint's own arguments."
+        # Its whole body is the one call (no Exit Sub or condition before it).
+        $statements = @((Get-ProcedureCode -Source $appEventsSource -Name $handler) -split "`r?`n" | Select-Object -Skip 1 | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+        Assert-Check ($statements.Count -eq 1 -and $statements[0] -eq 'PollUpdateCheck') "$handler must do nothing but poll the background update check."
+    }
+    $pollBody = Get-ProcedureCode -Source $appEventsSource -Name 'PollUpdateCheck'
+    Assert-Check ($pollBody -match 'On Error Resume Next\s+Call Update_PollBackgroundCheck') 'An event handler must never raise: PollUpdateCheck needs On Error Resume Next before the poll.'
+}
+$onLoadCode = Get-ProcedureCode -Source $ribbonStateSource -Name 'Ribbon_onLoad'
+Assert-Check ($onLoadCode -match 'Call Update_StartBackgroundCheck\s+Call RibbonState_HookAppEvents') 'Ribbon_onLoad must hook the PowerPoint events right after starting the background check.'
+Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'RibbonState_HookAppEvents') -match 'Set m_appEvents = New Cls_AppEvents\s+Set m_appEvents\.App = Application') 'RibbonState_HookAppEvents must attach Cls_AppEvents to the PowerPoint application.'
 Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name 'RibbonState_InvalidateUpdateBadge') -match 'InvalidateControl "btnHomeCheckForUpdates"') 'A finished update check must refresh the Home-tab update button.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='toggleButton'][@id='tglAutoUpdateCheck']")) 'Users must be able to turn the daily update check off.'
 
@@ -1146,7 +1188,7 @@ $firstBuildPos = $notesMain.IndexOf('BuildNotesBox(')
 Assert-Check ($askPos -ge 0 -and $undoPos -gt $askPos) 'Add Notes Box must ask about missing rows before it changes anything.'
 Assert-Check ($firstBuildPos -gt $undoPos -and $notesMain.IndexOf('.Ungroup') -lt 0) 'Add Notes Box may change slides (BuildNotesBox) only after PL_BeginUndoEntry.'
 # No procedure on the notes box path may delete a shape: a row's text was written by someone.
-foreach ($notesProc in 'AddNotesBox', 'BuildNotesBox', 'NotesRowLabels', 'CollectNotesParts', 'PairNotesParts', 'PairBeats', 'BadgeBeats', 'PairGap', 'NotesBoxIsWhole', 'UngroupNotesGroups', 'RecordNotesEffects', 'RestoreNotesEffects', 'LayoutNotesRows', 'GroupNotesParts', 'CreateNotesFrame', 'CreateNotesBadge', 'CreateNotesText', 'TopLevelNotesShape') {
+foreach ($notesProc in 'AddNotesBox', 'BuildNotesBox', 'NotesRowLabels', 'CollectNotesParts', 'PairNotesParts', 'PairBeats', 'BadgeBeats', 'PairGap', 'NotesBoxIsWhole', 'UngroupNotesGroups', 'RecordNotesEffects', 'RestoreNotesEffects', 'LayoutNotesRows', 'NotesPartsRange', 'PlaceFrameAtParts', 'NotesBoxTop', 'GroupNotesParts', 'CreateNotesFrame', 'CreateNotesBadge', 'CreateNotesText', 'TopLevelNotesShape') {
     $notesProcCode = Get-ProcedureCode -Source $templateSource -Name $notesProc
     Assert-Check ($notesProcCode -ne '' -and $notesProcCode -notmatch '\.Delete\b') "$notesProc must exist and must not delete shapes."
 }
@@ -1190,6 +1232,18 @@ $recordPos = $ungroupNotes.IndexOf('Call RecordNotesEffects(sld, found')
 Assert-Check ($recordPos -ge 0 -and $recordPos -lt $ungroupNotes.IndexOf('For Each shp In found') -and $recordPos -lt $ungroupNotes.IndexOf('.Ungroup')) 'UngroupNotesGroups must record the effects of all notes groups before it undoes any.'
 Assert-Check ($buildNotes -match 'inPlace = NotesBoxIsWhole\(' -and $buildNotes -match 'If Not inPlace Then\s+Set effects = UngroupNotesGroups' -and $buildNotes -match 'If inPlace Then\s+Set BuildNotesBox = grp') 'A whole notes box must be lined up inside its group, without ungrouping it.'
 Assert-Check ($buildNotes -match 'notKept = notKept \+ RestoreNotesEffects' -and $notesMain -match 'animSlides') 'Add Notes Box must report animation it set again or could not keep.'
+# A new box, and a box whose parts are all loose, is never grouped (1.6.1): only
+# a box that was a group is grouped again; the loose parts are selected instead.
+$looseExit = $buildNotes.IndexOf('If Not grouped Then' + "`r`n" + '        Set BuildNotesBox = frame')
+Assert-Check ($looseExit -ge 0 -and $looseExit -lt $buildNotes.IndexOf('GroupNotesParts(sld)') -and ([regex]::Matches($buildNotes, 'grouped = True')).Count -eq 1 -and $buildNotes -match 'Else\s+grouped = True\s+inPlace = NotesBoxIsWhole\(') 'A new or loose notes box must never be grouped; only a box that was a group is grouped again.'
+Assert-Check ($notesMain -match 'NotesPartsRange\(lastBox\.Parent\)\.Select msoTrue') 'A loose notes box must be selected as all its parts.'
+# A frame drawn again for rows still on the slide goes where they are (the box
+# may have been moved), on both paths; Clear Content Below Divider keeps or
+# deletes a loose box as one, by its top, as it does a grouped one.
+Assert-Check (([regex]::Matches($buildNotes, 'Set frame = CreateNotesFrame\(sld\)\s+frameColW = PlaceFrameAtParts\(sld, frame\)')).Count -eq 2 -and $buildNotes -match 'frame\.Left = frame\.Left - \(finalColW - frameColW\)\s+frame\.Width = frame\.Width \+ \(finalColW - frameColW\)\s+End If\s+noRoom = Not LayoutNotesRows') 'A frame drawn again for existing rows must be placed at those rows (loose and grouped paths).'
+$placeFrame = Get-ProcedureCode -Source $templateSource -Name 'PlaceFrameAtParts'
+Assert-Check ($placeFrame -match 'frame\.Left = textLeft - cNOTES_GAP - colW - cNOTES_PAD' -and $placeFrame -match 'frame\.Width = textRight \+ cNOTES_PAD - frame\.Left' -and $placeFrame -match 'If frame\.Top < 0 Then frame\.Top = 0' -and $placeFrame -match 'If room > 0 And frame\.Width > room Then frame\.Width = room') 'A frame drawn again must fit the description column (left and width) and stay on the slide.'
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'IsClearableShapeBelowY') -match 'Case "frame", "badge", "text"\s+If NotesBoxTop\(shp\.Parent\) < cutoffY Then Exit Function') 'Clear Content Below Divider must keep or delete a loose notes box as one.'
 $restoreFx = Get-ProcedureCode -Source $templateSource -Name 'RestoreNotesEffects'
 Assert-Check ($restoreFx -match 'target = rec\(0\) - missingSoFar' -and $restoreFx -match 'If eff\.Index <> target Then eff\.MoveTo target' -and $restoreFx -match 'If Not settled Then RestoreNotesEffects = RestoreNotesEffects \+ 1') 'A restored effect must go to its recorded place (AddEffect may put it last; an effect not restored moves the later ones up), and one that did not settle must be counted.'
 Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'PairGap') -match 'Abs\(badge\.Left \+ badge\.Width \+ cNOTES_GAP - textShp\.Left\)') 'PairGap must measure from the badge place left of the text box, so a badge on top of the text never wins.'

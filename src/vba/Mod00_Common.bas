@@ -28,6 +28,8 @@ Private Declare PtrSafe Function MessageBoxW Lib "user32" (ByVal hWnd As LongPtr
 Private Declare PtrSafe Function GetActiveWindow Lib "user32" () As LongPtr
 Private Declare PtrSafe Function GetAsyncKeyState Lib "user32" (ByVal vKey As Long) As Integer
 Private Declare PtrSafe Function GetCursorPos Lib "user32" (ByRef lpPoint As PL_POINT) As Long
+Private Declare PtrSafe Function SetThreadDpiAwarenessContext Lib "user32" (ByVal dpiContext As LongPtr) As LongPtr
+Private Declare PtrSafe Function GetWindowDpiAwarenessContext Lib "user32" (ByVal hWnd As LongPtr) As LongPtr
 #Else
 Private Declare Function FindWindowA Lib "user32" (ByVal lpClassName As String, ByVal lpWindowName As String) As Long
 Private Declare Function SendMessageA Lib "user32" (ByVal hWnd As Long, ByVal wMsg As Long, ByVal wParam As Long, ByVal lParam As Long) As Long
@@ -36,6 +38,8 @@ Private Declare Function MessageBoxW Lib "user32" (ByVal hWnd As Long, ByVal lpT
 Private Declare Function GetActiveWindow Lib "user32" () As Long
 Private Declare Function GetAsyncKeyState Lib "user32" (ByVal vKey As Long) As Integer
 Private Declare Function GetCursorPos Lib "user32" (ByRef lpPoint As PL_POINT) As Long
+Private Declare Function SetThreadDpiAwarenessContext Lib "user32" (ByVal dpiContext As Long) As Long
+Private Declare Function GetWindowDpiAwarenessContext Lib "user32" (ByVal hWnd As Long) As Long
 #End If
 
 ' Windows color dialog for PL_PickColor (comdlg32 CHOOSECOLORW).
@@ -512,16 +516,35 @@ SafeExit:
     PL_MsgBox "The Windows color dialog could not open." & vbCrLf & Err.Description, vbExclamation, "PL Tools"
 End Function
 
-' Mouse position in screen pixels. False when Windows cannot tell.
+' Mouse position in the PowerPoint window's screen pixels, the unit
+' PointsToScreenPixelsX/Y return. False when Windows cannot tell.
+' Office runs macros "system DPI aware" while its window is per-monitor aware:
+' on a monitor whose scale differs from the one PowerPoint started with (100%
+' and 150%), GetCursorPos then returns scaled coordinates. So it is read with
+' the window's own DPI awareness (system aware too under "Optimize for
+' compatibility"). Before Windows 10 1607 these calls do not exist (error 453)
+' and the plain position is used.
 Public Function PL_GetCursorScreenPos(ByRef x As Long, ByRef y As Long) As Boolean
     Dim pt As PL_POINT
-    On Error GoTo SafeExit
-    If GetCursorPos(pt) <> 0 Then
+    Dim gotPosition As Boolean
+#If VBA7 Then
+    Dim windowContext As LongPtr
+    Dim previousContext As LongPtr
+#Else
+    Dim windowContext As Long
+    Dim previousContext As Long
+#End If
+    On Error Resume Next
+    windowContext = GetWindowDpiAwarenessContext(PL_PowerPointWindowHandle())
+    If windowContext <> 0 Then previousContext = SetThreadDpiAwarenessContext(windowContext)
+    gotPosition = (GetCursorPos(pt) <> 0)
+    If previousContext <> 0 Then Call SetThreadDpiAwarenessContext(previousContext)
+    On Error GoTo 0
+    If gotPosition Then
         x = pt.x
         y = pt.y
         PL_GetCursorScreenPos = True
     End If
-SafeExit:
 End Function
 
 ' Separates the next document changes from the user's previous edit so one

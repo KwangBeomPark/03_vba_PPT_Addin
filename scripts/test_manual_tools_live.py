@@ -1,13 +1,14 @@
 """
-Live check of Manual > Add Notes Box and Add Highlight Box (1.6.0) in real
+Live check of Manual > Add Notes Box and Add Highlight Box (1.6.1) in real
 PowerPoint, with both buttons pressed through the ribbon at least once.
 
 What it checks:
   - Add Notes Box (ribbon: Alt, H, the Manual KeyTip, arrow keys, Enter; a
     letter typed into the open menu did not reach it here) on a slide with badges
-    1-3: one group PL_NotesBox in the right 30% (0.5 pt black outline, no
-    fill) with one row per badge in order, each a badge copy and an 11 pt text
-    box in the Apply Font fonts, all text boxes the same width.
+    1-3: a box in the right 30% (0.5 pt black outline, no fill), its parts
+    left ungrouped and all selected, with one row per badge in order, each a
+    badge copy and an 11 pt text box in the Apply Font fonts, all text boxes
+    the same width.
   - Badge copies inside the box do not count: the next Add Badge gives 4.
   - Run again with badge 4 and a long description in row 1: asks (answered
     Yes), adds row 4, keeps the description, and rows no longer overlap.
@@ -15,31 +16,43 @@ What it checks:
   - Nothing missing: reports that all badges are already listed.
   - Cancel on the question changes nothing.
   - A row whose text box, or whose badge copy, was deleted gets the part back
-    (answer No: no new row); the text kept in row 4 stays.
+    (answer No: no new row); the text kept in row 4 stays; the box stays
+    ungrouped and a fade and alt text on a loose text box stay on it.
   - A bigger badge (0.3 in) added as row 5: every text box still starts at the
     same left edge.
-  - The frame deleted from the box: one box again, same rows, texts kept.
+  - The frame deleted from a box narrowed and moved to the left: one box
+    again, same rows, texts kept, and the new frame is drawn where the box was
+    moved to, as narrow as it was; the same with only descriptions left, in
+    a box that is a group (grouped again), with the badge copies deleted too
+    (the descriptions do not move), and with only badge copies left in a
+    narrowed box at the right (it stays there and as narrow).
   - A text box copied in with a row id already taken gets a row of its own.
   - A box narrowed and pushed past the right edge widens to fit the text
     column and comes back onto the slide; a frame wider than the slide is cut
     to the slide width.
   - A badge copy with a taken row id, sent to the back: row 3 keeps its own
     description (pairing does not depend on shape order).
-  - A whole box is lined up inside its group: the group, a fade, a click
-    trigger on it and its alt text stay.
+  - A box grouped by hand (as 1.6.0 made it) is lined up inside its group:
+    the group, a fade, a click trigger on it and its alt text stay.
   - A box split into two animated groups is grouped again: the effects keep
     their places among other shapes' effects (box, X, box, Y) and the fly-in
     its direction; both alt texts are kept and the lost click trigger is reported.
   - Row 3's badge copy edited to read 8 and a badge with row id 3 reading 3
-    pasted on top of the description: it stays with the badge beside it.
+    pasted on top of the description: it stays with the badge beside it, and
+    the box, a group, stays one group.
   - A badge copy stretched nearly as wide as the slide: no error, and the user
     is told the descriptions have no room.
-  - Every badge gone (on the slide and in the box): the box is lined up in
-    place and keeps its click trigger and texts.
+  - Every badge gone (on the slide and in the box): the loose box is lined
+    up in place and keeps its parts, a click trigger and its texts.
+  - Every badge copy deleted and one badge left: all copies come back in one
+    run, and the next run has nothing to repair.
   - Numbering without a remembered number (presentation saved under a new
     name): a badge grouped with another shape counts, a badge copy in the box
     edited to 9 does not, and the new badge sits next to the grouped one.
-  - A notes box grouped with another shape: the slide is skipped and reported.
+  - A notes box grouped with another shape: the slide is skipped and reported,
+    for a loose box and for a box that is a group (a group inside a group).
+  - Clear Content Below Divider with a loose box whose frame starts above the
+    divider and whose rows are below it: the box stays whole, as a group would.
   - One undo removes a newly built notes box.
   - Add Highlight Box (ribbon): centered, 1.5 pt outline in the badge color, no
     fill, selected.
@@ -53,7 +66,7 @@ PC without it.
 
 Usage (PowerPoint closed, nobody else using the PC: it brings PowerPoint to the
 front and sends keystrokes):
-    python scripts/test_manual_tools_live.py [--ppam release\\PLToolsPPTAddin-v1.6.0.ppam]
+    python scripts/test_manual_tools_live.py [--ppam release\\PLToolsPPTAddin-v1.6.1.ppam]
 Default: the newest release\\PLToolsPPTAddin_v<x_y_z>.ppam.
 
 The add-in is loaded under a scratch name (PLToolsPPTAddin_v9_9_6) so the
@@ -200,9 +213,42 @@ def notes_groups(sld):
     return [sld.Shapes(i) for i in range(1, sld.Shapes.Count + 1) if tag(sld.Shapes(i), "PL_NOTES") == "group"]
 
 
-def rows_of(group):
+NOTES_PARTS = ("frame", "badge", "text")
+
+
+def loose_parts(sld):
+    """Notes parts at the top level of the slide (not in a group)."""
+    return [sld.Shapes(i) for i in range(1, sld.Shapes.Count + 1) if tag(sld.Shapes(i), "PL_NOTES") in NOTES_PARTS]
+
+
+def notes_parts(sld):
+    """Every notes part on the slide, top level or inside a group."""
+    out = []
+    for i in range(1, sld.Shapes.Count + 1):
+        shp = sld.Shapes(i)
+        if shp.Type == 6:  # msoGroup
+            out += [shp.GroupItems(k) for k in range(1, shp.GroupItems.Count + 1)
+                    if tag(shp.GroupItems(k), "PL_NOTES") in NOTES_PARTS]
+        elif tag(shp, "PL_NOTES") in NOTES_PARTS:
+            out.append(shp)
+    return out
+
+
+def group_by_hand(sld):
+    """Groups the loose box the way 1.6.0 did (name and tag), for the tests of
+    a box that is a group."""
+    grp = sld.Shapes.Range([p.ZOrderPosition for p in loose_parts(sld)]).Group()
+    grp.Name = "PL_NotesBox"
+    grp.Tags.Add("PL_NOTES", "group")
+    return grp
+
+
+def box_rows(sld):
+    return rows_of(notes_parts(sld))
+
+
+def rows_of(items):
     """(label, badge, text) per row, top to bottom, and the frame."""
-    items = [group.GroupItems(i) for i in range(1, group.GroupItems.Count + 1)]
     frame = next((s for s in items if tag(s, "PL_NOTES") == "frame"), None)
     badges = {tag(s, "PL_NOTES_ROW"): s for s in items if tag(s, "PL_NOTES") == "badge"}
     texts = {tag(s, "PL_NOTES_ROW"): s for s in items if tag(s, "PL_NOTES") == "text"}
@@ -320,6 +366,9 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         size = run("Settings_GetBadgeSize")
         run("Settings_SaveBadgeStyle", "number")
         run("Settings_SaveBadgeFillColor", "#C00000")
+        # The checks assume the default 0.2 in badge (row 5 is made bigger);
+        # the user's own size is put back at the end.
+        run("Settings_SaveBadgeSize", "0.2")
         korean_font = run("Settings_GetKoreanFont")
         record("Test Korean font in effect", korean_font == TEST_KOREAN_FONT, korean_font)
         english_font = run("Settings_GetEnglishFont")
@@ -348,11 +397,15 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         mark = len(dialogs.seen)
         dialogs.answer = IDOK
         press(hwnd, pid, menu_tip, notes_downs)
-        groups = notes_groups(sld)
-        record("Ribbon Add Notes Box makes one PL_NotesBox group", len(groups) == 1 and groups[0].Name == "PL_NotesBox",
-               [g.Name for g in groups])
+        parts = loose_parts(sld)
+        record("Ribbon Add Notes Box leaves its 7 parts ungrouped", notes_groups(sld) == [] and len(parts) == 7,
+               (len(notes_groups(sld)), sorted(tag(p, "PL_NOTES") for p in parts)))
+        sel = win.Selection
+        record("The new box is selected as all its parts",
+               sel.Type == 2 and sorted(sel.ShapeRange(i).Id for i in range(1, sel.ShapeRange.Count + 1))
+               == sorted(p.Id for p in parts), sel.Type)
         record("No message on a plain first build", dialogs.texts_since(mark) == [], dialogs.texts_since(mark))
-        rows, frame = rows_of(groups[0])
+        rows, frame = box_rows(sld)
         record("Rows 1, 2, 3 top to bottom", [r[0] for r in rows] == ["1", "2", "3"], [r[0] for r in rows])
         record("Frame in the right 30%: 0.5 pt black outline, no fill",
                abs(frame.Left - slide_w * 0.7) < 0.6 and abs(frame.Left + frame.Width - (slide_w - 18)) < 0.6
@@ -387,10 +440,9 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         run("AddNotesBox")
         asked = dialogs.texts_since(mark)
         record("Asks before adding badge 4", any("Slide 1: 4" in t and "Add them?" in t for t in asked), asked)
-        groups = notes_groups(sld)
-        rows, frame = rows_of(groups[0])
-        record("Row 4 added, still one group", len(groups) == 1 and [r[0] for r in rows] == ["1", "2", "3", "4"],
-               [r[0] for r in rows])
+        rows, frame = box_rows(sld)
+        record("Row 4 added, still ungrouped", notes_groups(sld) == [] and [r[0] for r in rows] == ["1", "2", "3", "4"],
+               ([r[0] for r in rows], len(notes_groups(sld))))
         record("Row 1 description kept", rows[0][2].TextFrame.TextRange.Text == long_text, rows[0][2].TextFrame.TextRange.Text)
         tops = [(min(b.Top, t.Top), max(b.Top + b.Height, t.Top + t.Height)) for _, b, t in rows]
         record("Wrapped row 1 pushes row 2 down (no overlap)",
@@ -405,7 +457,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         dialogs.answer = IDOK
         run("AddNotesBox")
         said = dialogs.texts_since(mark)
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         record("Row 2 kept after its badge is deleted", [r[0] for r in rows] == ["1", "2", "3", "4"], [r[0] for r in rows])
         record("Reports the row without a badge", any("no longer on the slide" in t and "Slide 1: 2" in t for t in said), said)
         record("Reports that all badges are listed", any("already in the notes box" in t for t in said), said)
@@ -428,25 +480,36 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
                any("Slide 1: 5" in t for t in asked) and snapshot() == before, asked)
 
         # 4c. Lost parts come back; No adds no row.
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         rows[3][2].TextFrame.TextRange.Text = "row four"
         rows[2][2].Delete()   # text box of row 3
         rows[3][1].Delete()   # badge copy of row 4
+        faded_id = rows[0][2].Id
+        rows[0][2].AlternativeText = "row one alt"
+        sld.TimeLine.MainSequence.AddEffect(rows[0][2], 10, 0, 1)  # fade on the loose text box of row 1
         mark = len(dialogs.seen)
         dialogs.answer = IDNO
         run("AddNotesBox")
         said = dialogs.texts_since(mark)
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         record("Lost text box and badge copy come back, No adds no row",
                [r[0] for r in rows] == ["1", "2", "3", "4"] and rows[3][2].TextFrame.TextRange.Text == "row four"
                and rows[0][2].TextFrame.TextRange.Text == long_text and any("every description was kept" in t for t in said),
                ([r[0] for r in rows], said))
+        ms = sld.TimeLine.MainSequence
+        on_parts = [(ms(i).Shape.Id, ms(i).EffectType) for i in range(1, ms.Count + 1)]
+        record("Loose box repaired without grouping: the fade and alt text stay on its text box",
+               notes_groups(sld) == [] and on_parts == [(faded_id, 10)] and rows[0][2].Id == faded_id
+               and rows[0][2].AlternativeText == "row one alt" and not any("grouped again" in t for t in said),
+               (len(notes_groups(sld)), on_parts, faded_id, said))
+        while ms.Count:
+            ms(1).Delete()
 
         # 4d. Row 5 with a bigger badge: one text column.
         mark = len(dialogs.seen)
         dialogs.answer = IDYES
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         lefts = [round(r[2].Left, 1) for r in rows]
         centers = [round(r[1].Left + r[1].Width / 2, 1) for r in rows]
         record("Mixed badge sizes: one text column, badges centered",
@@ -456,20 +519,29 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
                (lefts, centers, [round(r[1].Width, 1) for r in rows]))
 
         # 4f. Frame deleted from the box: still one box, no duplicate rows.
-        group = notes_groups(sld)[0]
-        texts_before = sorted(group.GroupItems(i).TextFrame.TextRange.Text for i in range(1, group.GroupItems.Count + 1)
-                              if tag(group.GroupItems(i), "PL_NOTES") == "text")
-        next(group.GroupItems(i) for i in range(1, group.GroupItems.Count + 1)
-             if tag(group.GroupItems(i), "PL_NOTES") == "frame").Delete()
+        texts_before = sorted(p.TextFrame.TextRange.Text for p in notes_parts(sld) if tag(p, "PL_NOTES") == "text")
+        next(p for p in loose_parts(sld) if tag(p, "PL_NOTES") == "frame").Width = 160  # narrowed
+        run("AddNotesBox")
+        for p in loose_parts(sld):  # the whole box moved 300 pt to the left
+            p.Left = p.Left - 300
+        old_frame = next(p for p in notes_parts(sld) if tag(p, "PL_NOTES") == "frame")
+        moved_at = (old_frame.Left, old_frame.Top, old_frame.Width)
+        old_frame.Delete()
         mark = len(dialogs.seen)
         dialogs.answer = IDOK
         run("AddNotesBox")
-        groups = notes_groups(sld)
-        rows, frame = rows_of(groups[0])
-        record("Frame deleted: one box again, same rows, texts kept",
-               len(groups) == 1 and frame is not None and [r[0] for r in rows] == ["1", "2", "3", "4", "5"]
+        rows, frame = box_rows(sld)
+        frames = [p for p in notes_parts(sld) if tag(p, "PL_NOTES") == "frame"]
+        record("Frame deleted: one box again, same rows, texts kept, still ungrouped",
+               notes_groups(sld) == [] and len(frames) == 1 and [r[0] for r in rows] == ["1", "2", "3", "4", "5"]
                and sorted(r[2].TextFrame.TextRange.Text for r in rows) == texts_before,
-               ([r[0] for r in rows], len(groups)))
+               ([r[0] for r in rows], len(frames), len(notes_groups(sld))))
+        record("The new frame is drawn where the moved box is, as narrow as it was",
+               abs(frame.Left - moved_at[0]) < 1 and abs(frame.Top - moved_at[1]) < 1
+               and abs(frame.Width - moved_at[2]) < 1 and moved_at[2] < 200,
+               ((round(frame.Left, 1), round(frame.Top, 1), round(frame.Width, 1)), tuple(round(v, 1) for v in moved_at)))
+        for p in loose_parts(sld):  # back to its place for the steps below
+            p.Left = p.Left + 300
 
         # 4g. A text box copied in with a row id already taken: its own row.
         dup = sld.Shapes.AddTextbox(1, 40, 300, 120, 20)
@@ -477,10 +549,8 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         dup.Tags.Add("PL_NOTES", "text")
         dup.Tags.Add("PL_NOTES_ROW", "3")
         run("AddNotesBox")
-        group = notes_groups(sld)[0]
-        text_parts = [group.GroupItems(i) for i in range(1, group.GroupItems.Count + 1)
-                      if tag(group.GroupItems(i), "PL_NOTES") == "text"]
-        rows, frame = rows_of(group)
+        text_parts = [p for p in notes_parts(sld) if tag(p, "PL_NOTES") == "text"]
+        rows, frame = box_rows(sld)
         record("Copied-in text box with a taken row id gets a row of its own",
                len(text_parts) == len(rows) == 6 and any(r[2].TextFrame.TextRange.Text == "copied in" for r in rows)
                and [r[0] for r in rows].count("3") == 2,
@@ -488,7 +558,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
 
         # 4j. A badge copy with row id 3 (shows 8) sent to the back: row 3 keeps
         # its description, the copy gets a row of its own.
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         row3 = next(r for r in rows if r[0] == "3" and r[2].TextFrame.TextRange.Text != "copied in")
         row3[2].TextFrame.TextRange.Text = "row three"
         stray = sld.Shapes.AddShape(9, 40, 360, 14.4, 14.4)
@@ -497,15 +567,16 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         stray.Tags.Add("PL_NOTES_ROW", "3")
         stray.ZOrder(1)  # msoSendToBack
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         pairs = {(r[0], r[2].TextFrame.TextRange.Text) for r in rows}
         record("Badge copy with a taken row id at the back: row 3 keeps its description",
                ("3", "row three") in pairs and ("3", "copied in") in pairs and ("8", "") in pairs,
                sorted(pairs))
 
-        # 4k. A whole box is lined up inside its group: the group itself, its
-        # fade, a click-trigger effect on it and its alt text all stay.
-        group = notes_groups(sld)[0]
+        # 4k. A box that is a group (as 1.6.0 made it, or grouped by hand) is
+        # lined up inside its group: the group itself, its fade, a click-trigger
+        # effect on it and its alt text all stay.
+        group = group_by_hand(sld)
         group_id = group.Id
         group.AlternativeText = "steps for the dialog"
         sld.TimeLine.MainSequence.AddEffect(group, 10, 0, 1)  # fade, on click
@@ -557,7 +628,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         run("AddNotesBox")
         said = dialogs.texts_since(mark)
         groups = notes_groups(sld)
-        rows, frame = rows_of(groups[0])
+        rows, frame = box_rows(sld)
         ms = sld.TimeLine.MainSequence
 
         def direction(eff):
@@ -580,7 +651,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         # 4m. Row 3's badge copy now reads 8, and a badge with row id 3 that
         # reads 3 is pasted on top of the description: it stays with the badge
         # beside it (8), the pasted badge gets a row of its own.
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         row3 = next(r for r in rows if r[2].TextFrame.TextRange.Text == "row three")
         row3[1].TextFrame.TextRange.Text = "8"
         # Pasted on top of the description, level with it: still not "beside" it.
@@ -589,21 +660,36 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         pasted.Tags.Add("PL_NOTES", "badge")
         pasted.Tags.Add("PL_NOTES_ROW", "3")
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         pairs = sorted((r[0], r[2].TextFrame.TextRange.Text) for r in rows)
-        record("Description stays with the badge beside it, whatever its number reads",
-               ("8", "row three") in pairs and ("3", "copied in") in pairs and ("3", "") in pairs, pairs)
+        record("Description stays with the badge beside it, whatever its number reads; the group stays one group",
+               ("8", "row three") in pairs and ("3", "copied in") in pairs and ("3", "") in pairs
+               and len(notes_groups(sld)) == 1 and loose_parts(sld) == [], (pairs, len(notes_groups(sld))))
+
+        # 4o. The frame deleted from a box that is a group: grouped again, the
+        # frame where it was.
+        group = notes_groups(sld)[0]
+        gframe = next(group.GroupItems(i) for i in range(1, group.GroupItems.Count + 1)
+                      if tag(group.GroupItems(i), "PL_NOTES") == "frame")
+        gframe_at = (gframe.Left, gframe.Top, gframe.Width)
+        gframe.Delete()
+        run("AddNotesBox")
+        rows, frame = box_rows(sld)
+        record("Frame deleted from a box that is a group: grouped again, frame in place",
+               len(notes_groups(sld)) == 1 and loose_parts(sld) == []
+               and all(abs(a - b) < 1 for a, b in zip((frame.Left, frame.Top, frame.Width), gframe_at)),
+               ((round(frame.Left, 1), round(frame.Top, 1), round(frame.Width, 1)), tuple(round(v, 1) for v in gframe_at)))
 
         # 4n. A badge copy stretched nearly as wide as the slide: no error, the
         # text keeps its minimum width; then the badge is put back.
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         wide = rows[0][1]
         wide_w = wide.Width
         wide.Width = slide_w - 10
         mark = len(dialogs.seen)
         run("AddNotesBox")
         said = dialogs.texts_since(mark)
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         record("Badge nearly as wide as the slide: no error, minimum text width, user told",
                not any("Error" in t for t in said) and min(r[2].Width for r in rows) >= 35.9
                and any("too wide" in t for t in said),
@@ -618,7 +704,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         frame_part.Width = 30
         group.Left = slide_w - 20
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         record("Narrow box at the right edge comes back onto the slide",
                frame.Left + frame.Width <= slide_w + 0.1 and frame.Left >= 0
                and all(r[2].Left + r[2].Width <= frame.Left + frame.Width + 0.1 and r[2].Width >= 35.9 for r in rows),
@@ -630,7 +716,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
                           if tag(group.GroupItems(i), "PL_NOTES") == "frame")
         frame_part.Width = slide_w + 40
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         record("Frame wider than the slide is cut to the slide",
                frame.Left >= 0 and frame.Left + frame.Width <= slide_w + 0.1,
                (round(frame.Left, 1), round(frame.Width, 1)))
@@ -639,7 +725,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         # under a new name, so Add Badge counts the slides. Badge 5 grouped with
         # a rectangle counts; the box copy edited to 9 does not -> next is 6.
         pres.SaveAs(os.path.join(tmp, "numbering.pptx"))
-        rows, frame = rows_of(notes_groups(sld)[0])
+        rows, frame = box_rows(sld)
         rows[0][1].TextFrame.TextRange.Text = "9"
         five = next(b for b in slide_badges(sld) if b.TextFrame.TextRange.Text == "5")
         mark_shape = sld.Shapes.AddShape(1, 20, 400, 40, 30)
@@ -659,18 +745,29 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         run("AddNumberBadge")
         run("AddNotesBox")
         other = sld2.Shapes.AddShape(1, 20, 300, 60, 40)
-        sld2.Shapes.Range([notes_groups(sld2)[0].Name, other.Name]).Group()
+        sld2.Shapes.Range([p.ZOrderPosition for p in loose_parts(sld2)] + [other.ZOrderPosition]).Group()
         mark = len(dialogs.seen)
         run("AddNotesBox")
         said = dialogs.texts_since(mark)
         record("Box grouped with other shapes: skipped and reported", any("Skipped slide 2" in t for t in said), said)
+        outer = next(sld2.Shapes(i) for i in range(1, sld2.Shapes.Count + 1) if sld2.Shapes(i).Type == 6)
+        outer.Ungroup()
+        group_by_hand(sld2)
+        # By position, read now: references taken before a group or ungroup go stale.
+        sld2.Shapes.Range([i for i in range(1, sld2.Shapes.Count + 1)
+                           if not sld2.Shapes(i).Name.startswith("PL_Badge")]).Group()
+        mark = len(dialogs.seen)
+        run("AddNotesBox")
+        said = dialogs.texts_since(mark)
+        record("A box that is a group, grouped with another shape: skipped and reported",
+               any("Skipped slide 2" in t for t in said), said)
 
         # 6. One undo removes a newly built box.
         win.View.GotoSlide(3)
         run("AddNumberBadge")
         win.Activate()
         run("AddNotesBox")
-        built = len(notes_groups(sld3)) == 1
+        built = len(loose_parts(sld3)) == 3
         ppt.CommandBars.ExecuteMso("Undo")
         time.sleep(1.0)
         left = [sld3.Shapes(i).Name for i in range(1, sld3.Shapes.Count + 1)]
@@ -706,36 +803,49 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         run("AddNumberBadge")
         dialogs.answer = IDOK
         run("AddNotesBox")
-        group = notes_groups(sld4)[0]
-        group_id = group.Id
-        items = [group.GroupItems(i) for i in range(1, group.GroupItems.Count + 1)]
-        for k, part in enumerate(p for p in items if tag(p, "PL_NOTES") == "text"):
+        items = loose_parts(sld4)
+        text_items = [p for p in items if tag(p, "PL_NOTES") == "text"]
+        for k, part in enumerate(text_items):
             part.TextFrame.TextRange.Text = f"step {k + 1}"
         trig4 = sld4.Shapes.AddShape(1, 20, 20, 30, 30)
-        sld4.TimeLine.InteractiveSequences.Add().AddTriggerEffect(group, 10, 4, trig4)
+        sld4.TimeLine.InteractiveSequences.Add().AddTriggerEffect(text_items[0], 10, 4, trig4)
         for b in slide_badges(sld4):
             b.Delete()
         for part in [p for p in items if tag(p, "PL_NOTES") == "badge"]:
             part.Delete()
+        kept_ids = sorted(p.Id for p in loose_parts(sld4))
         run("AddNotesBox")
-        group = notes_groups(sld4)[0]
-        texts4 = sorted(group.GroupItems(i).TextFrame.TextRange.Text for i in range(1, group.GroupItems.Count + 1)
-                        if tag(group.GroupItems(i), "PL_NOTES") == "text")
-        record("No badge left to copy: box lined up in place, click trigger and texts kept",
-               group.Id == group_id and sld4.TimeLine.InteractiveSequences.Count == 1
+        texts4 = sorted(p.TextFrame.TextRange.Text for p in loose_parts(sld4) if tag(p, "PL_NOTES") == "text")
+        record("No badge left to copy: loose box lined up in place, its parts, click trigger and texts kept",
+               notes_groups(sld4) == [] and sorted(p.Id for p in loose_parts(sld4)) == kept_ids
+               and sld4.TimeLine.InteractiveSequences.Count == 1
                and sld4.TimeLine.InteractiveSequences(1).Count == 1 and texts4 == ["step 1", "step 2"],
-               (group.Id == group_id, sld4.TimeLine.InteractiveSequences.Count, texts4))
+               (len(notes_groups(sld4)), sld4.TimeLine.InteractiveSequences.Count, texts4))
+        # Only descriptions left: the frame deleted too comes back where it was,
+        # and the descriptions do not move.
+        frame4 = next(p for p in loose_parts(sld4) if tag(p, "PL_NOTES") == "frame")
+        frame4_at = (frame4.Left, frame4.Top, frame4.Width)
+        text4_at = sorted((round(p.Left, 1), round(p.Top, 1)) for p in loose_parts(sld4) if tag(p, "PL_NOTES") == "text")
+        frame4.Delete()
+        run("AddNotesBox")
+        frame4 = next((p for p in loose_parts(sld4) if tag(p, "PL_NOTES") == "frame"), None)
+        text4_now = sorted((round(p.Left, 1), round(p.Top, 1)) for p in loose_parts(sld4) if tag(p, "PL_NOTES") == "text")
+        record("Only descriptions left, frame deleted: it comes back in place, the descriptions stay",
+               frame4 is not None and all(abs(a - b) < 1 for a, b in zip((frame4.Left, frame4.Top, frame4.Width), frame4_at))
+               and text4_now == text4_at,
+               (None if frame4 is None else (round(frame4.Left, 1), round(frame4.Top, 1), round(frame4.Width, 1)),
+                tuple(round(v, 1) for v in frame4_at), text4_at, text4_now))
 
         # 9b. Every badge copy deleted and only badge 2 left on the slide: one
         # run gives every row its copy (row 2's from the slide first, then rows
-        # 1 and 3 from that copy), so the next run lines the box up in place.
+        # 1 and 3 from that copy), so the next run has nothing to repair.
         sld5 = pres.Slides.Add(5, 12)
         win.View.GotoSlide(5)
         for _ in range(3):
             run("AddNumberBadge")
         dialogs.answer = IDOK
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld5)[0])
+        rows, frame = box_rows(sld5)
         for label, _, text_part in rows:
             text_part.TextFrame.TextRange.Text = "note " + label
         labels5 = sorted((b.TextFrame.TextRange.Text for b in slide_badges(sld5)), key=int)
@@ -745,17 +855,17 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         for _, badge_part, _ in rows:
             badge_part.Delete()
         run("AddNotesBox")
-        group = notes_groups(sld5)[0]
-        group_id = group.Id
-        rows, frame = rows_of(group)
+        rows, frame = box_rows(sld5)
+        part_ids5 = sorted(p.Id for p in notes_parts(sld5))
         pairs5 = sorted(((r[0], r[2].TextFrame.TextRange.Text) for r in rows), key=lambda x: int(x[0]))
         mark = len(dialogs.seen)
         run("AddNotesBox")
         said = dialogs.texts_since(mark)
-        record("Badge copies all come back in one run; the next run keeps the group",
-               pairs5 == [(x, "note " + x) for x in labels5]
-               and notes_groups(sld5)[0].Id == group_id and not any("grouped again" in t for t in said),
-               (pairs5, notes_groups(sld5)[0].Id == group_id, said))
+        record("Badge copies all come back in one run; the next run has nothing to repair",
+               pairs5 == [(x, "note " + x) for x in labels5] and notes_groups(sld5) == []
+               and sorted(p.Id for p in notes_parts(sld5)) == part_ids5
+               and not any("missing a part" in t or "grouped again" in t for t in said),
+               (pairs5, len(notes_groups(sld5)), said))
 
         # 9c. A narrow badge copy laid out beside its description (centred in a
         # column made wide by another row) keeps it against a badge with the
@@ -765,11 +875,11 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         run("AddNumberBadge")
         run("AddNumberBadge")
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld6)[0])
+        rows, frame = box_rows(sld6)
         rows[0][2].TextFrame.TextRange.Text = "first note"
         rows[1][1].Width = rows[1][1].Width + 40
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld6)[0])
+        rows, frame = box_rows(sld6)
         narrow, first_text = rows[0][1], rows[0][2]
         gap_before = first_text.Left - (narrow.Left + narrow.Width)
         row_id = tag(narrow, "PL_NOTES_ROW")
@@ -779,11 +889,78 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         pasted.Tags.Add("PL_NOTES", "badge")
         pasted.Tags.Add("PL_NOTES_ROW", row_id)
         run("AddNotesBox")
-        rows, frame = rows_of(notes_groups(sld6)[0])
+        rows, frame = box_rows(sld6)
         pairs6 = sorted((r[0], r[2].TextFrame.TextRange.Text) for r in rows)
         record("Narrow badge beside its description keeps it against a badge pasted into it",
                gap_before > 17 and ("77", "first note") in pairs6 and (row_id, "") in pairs6,
                (round(gap_before, 1), pairs6))
+
+        # 10. Clear Content Below Divider: a loose box whose frame starts above
+        # the divider and whose rows are below it stays whole, as a group would.
+        sld7 = pres.Slides.Add(7, 12)
+        win.View.GotoSlide(7)
+        run("AddSlideTitleLine")
+        line = next(sld7.Shapes(i) for i in range(1, sld7.Shapes.Count + 1)
+                    if sld7.Shapes(i).Type == 9 and sld7.Shapes(i).Width >= slide_w * 0.95)  # msoLine
+        cutoff = line.Top + line.Height
+        run("AddNumberBadge")
+        run("AddNumberBadge")
+        dialogs.answer = IDOK
+        run("AddNotesBox")
+        frame7 = next(p for p in loose_parts(sld7) if tag(p, "PL_NOTES") == "frame")
+        frame7.Top = cutoff - 20
+        parts7 = sorted(p.Id for p in loose_parts(sld7))
+        below7 = [p for p in loose_parts(sld7) if p.Top >= cutoff]
+        filler = sld7.Shapes.AddShape(1, 20, cutoff + 200, 40, 30)  # plain content below: cleared
+        filler_id = filler.Id
+        mark = len(dialogs.seen)
+        dialogs.answer = IDYES
+        run("ClearBelowTitleLine")
+        said = dialogs.texts_since(mark)
+        dialogs.answer = IDOK
+        left_ids = [sld7.Shapes(i).Id for i in range(1, sld7.Shapes.Count + 1)]
+        record("Clear Content Below Divider keeps a loose box across the divider whole",
+               len(below7) == 4 and sorted(p.Id for p in loose_parts(sld7)) == parts7
+               and filler_id not in left_ids and any("removed" in t for t in said),
+               (len(below7), len(parts7), len(loose_parts(sld7)), filler_id in left_ids, said))
+
+        # 11. Frame and every badge copy deleted (badges still on the slide):
+        # the copies come back and the descriptions do not move. Then a box
+        # narrowed at the right with only its badge copies left: the frame
+        # stays at the right, as narrow.
+        sld8 = pres.Slides.Add(8, 12)
+        win.View.GotoSlide(8)
+        run("AddNumberBadge")
+        run("AddNumberBadge")
+        dialogs.answer = IDOK
+        run("AddNotesBox")
+        texts8 = lambda: sorted((round(p.Left, 1), round(p.Width, 1)) for p in loose_parts(sld8)  # noqa: E731
+                                if tag(p, "PL_NOTES") == "text")
+        frame8 = lambda: next((p for p in loose_parts(sld8) if tag(p, "PL_NOTES") == "frame"), None)  # noqa: E731
+        texts8_at = texts8()
+        frame8_at = (frame8().Left, frame8().Width)
+        for p in [p for p in loose_parts(sld8) if tag(p, "PL_NOTES") in ("frame", "badge")]:
+            p.Delete()
+        run("AddNotesBox")
+        f8 = frame8()
+        record("Frame and badge copies deleted: copies back, descriptions and frame in place",
+               f8 is not None and texts8() == texts8_at
+               and len([p for p in loose_parts(sld8) if tag(p, "PL_NOTES") == "badge"]) == 2
+               and abs(f8.Left - frame8_at[0]) < 1 and abs(f8.Width - frame8_at[1]) < 1,
+               (texts8_at, texts8(), None if f8 is None else (round(f8.Left, 1), round(f8.Width, 1)), frame8_at))
+        frame8().Width = 160
+        run("AddNotesBox")
+        shift = slide_w - 18 - (frame8().Left + frame8().Width)
+        for p in loose_parts(sld8):
+            p.Left = p.Left + shift
+        narrow_at = (frame8().Left, frame8().Width)
+        for p in [p for p in loose_parts(sld8) if tag(p, "PL_NOTES") in ("frame", "text")]:
+            p.Delete()
+        run("AddNotesBox")
+        f8 = frame8()
+        record("Only badge copies left in a narrow box at the right: it stays there, as narrow",
+               f8 is not None and abs(f8.Left - narrow_at[0]) < 1 and abs(f8.Width - narrow_at[1]) < 1,
+               (None if f8 is None else (round(f8.Left, 1), round(f8.Width, 1)), tuple(round(v, 1) for v in narrow_at)))
 
         pres.Saved = True
         pres.Close()

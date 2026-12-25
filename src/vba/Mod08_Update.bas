@@ -1,7 +1,7 @@
 Attribute VB_Name = "Mod08_Update"
 Option Explicit
 
-Public Const PL_TOOLS_VERSION As String = "1.6.0"
+Public Const PL_TOOLS_VERSION As String = "1.6.1"
 
 Private Const cUPDATE_OWNER As String = "KwangBeomPark"
 Private Const cUPDATE_REPOSITORY As String = "03_vba_PPT_Addin"

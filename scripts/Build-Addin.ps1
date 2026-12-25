@@ -84,7 +84,8 @@ $pres = $null
 try {
     $pptApp = New-Object -ComObject PowerPoint.Application
     
-    $basFiles = Get-ChildItem -Path $vbaDir -Filter "*.bas" | Sort-Object Name
+    # Standard modules (.bas) and class modules (.cls, e.g. Cls_AppEvents).
+    $basFiles = @(Get-ChildItem -Path $vbaDir -File | Where-Object { $_.Extension -in '.bas', '.cls' } | Sort-Object Name)
     Write-Host "  Found $($basFiles.Count) VBA module(s) to import:"
     
     $pres = $pptApp.Presentations.Add(0) # msoFalse: headless without UI window

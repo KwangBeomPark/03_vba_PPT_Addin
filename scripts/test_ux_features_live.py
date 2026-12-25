@@ -467,11 +467,18 @@ def session_badge_disabled(ppt, run):
 
 
 def session_badge_due(ppt, run):
+    # The answer may be picked up by the add-in's own PowerPoint events or a
+    # ribbon callback before this test polls; the poll that does it writes
+    # LastCheck (a valid stamp other than the one seeded), so that is what
+    # counts as finished.
+    def stamp_changed(before):
+        stamp = read_state().get("LastCheck", "")
+        return bool(re.match(r"^\d{14}$", stamp)) and stamp != before
     processed, waited = False, 0
     while waited < 30 and not processed:
         time.sleep(1)
         waited += 1
-        processed = bool(run("Update_PollBackgroundCheck"))
+        processed = bool(run("Update_PollBackgroundCheck")) or stamp_changed("20200101000000")
     state = read_state()
     today = datetime.now().strftime("%Y%m%d")
     record("Due check starts on load and completes asynchronously",
@@ -483,6 +490,8 @@ def session_badge_due(ppt, run):
 
     # The request must be sent asynchronously and the poll must not wait for it:
     # both calls return long before a TLS round trip to GitHub could finish.
+    time.sleep(1.1)  # the forced check's LastCheck falls in a later second
+    before = read_state().get("LastCheck", "")
     started = time.perf_counter()
     run("Update_StartBackgroundCheck", True)
     start_ms = (time.perf_counter() - started) * 1000
@@ -496,7 +505,7 @@ def session_badge_due(ppt, run):
     while waited < 30 and not finished:
         time.sleep(0.5)
         waited += 0.5
-        finished = bool(run("Update_PollBackgroundCheck"))
+        finished = bool(run("Update_PollBackgroundCheck")) or stamp_changed(before)
     record("The forced check completes in the background", finished, f"after {waited:.1f}s")
 
 

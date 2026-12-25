@@ -106,7 +106,7 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
   - **`Page No. : Clear`**: PL Tools 쪽번호와 하단 중앙 안전 영역(하단 10%, 좌우 15% 이내)의 단일 숫자(1~999) 및 하이픈(`- 1 -`) 형태 기존 쪽번호 텍스트박스를 안전하게 확인 후 일괄 정리합니다. (ESC 취소 방어 지원)
 - **`Manual` (메뉴)**: 단계별 매뉴얼(시스템 조작법, 업무 절차)을 만드는 도구입니다. 결과는 팀원이 그대로 고칠 수 있는 보통 PowerPoint 슬라이드입니다.
   - **`Add Badge`**: 다음 번호표(기본 1, 2, 3, …)를 만들고 선택합니다. 번호표를 선택한 채 누르면 그 번호표 + 1(번호표를 10으로 고쳐 두면 다음은 11), 아니면 마지막으로 만든 번호표 + 1이며 슬라이드를 넘겨도 이어집니다. `Add Badge`를 빠른 실행 도구 모음에 추가(오른쪽 클릭 > 빠른 실행 도구 모음에 추가)하고, 마우스를 원하는 자리에 둔 채 `Alt`+그 번호를 누르면 마우스 자리에 생깁니다. 리본에서 누르면 직전 번호표 옆에 생기므로 끌어다 놓으면 됩니다.
-  - **`Add Notes Box`**: 지금 보는 슬라이드(썸네일 창에서 여러 장을 고르면 그 슬라이드마다)의 오른쪽 30% 자리에, PL Tools 구분선이 있으면 그 아래에 0.5pt 검정 테두리, 바탕 없는 상자를 그립니다. 상자 안에는 슬라이드의 번호마다 한 줄씩(같은 번호가 두 번 있으면 한 줄), 번호 순서대로 번호표 사본과 설명 텍스트 상자(11pt, `Apply Font` 글꼴, 모든 텍스트 상자 같은 너비)를 넣고, 한 덩어리로 움직이도록 그룹으로 묶습니다. 설명은 텍스트 상자에 입력합니다. 길면 줄이 바뀌고, `Add Notes Box`를 다시 누르면 줄이 겹치지 않게 다시 정렬합니다. 슬라이드에 새 번호표가 있으면 목록을 보여 주고 줄을 추가할지 묻습니다(`아니요`는 정렬만 다시 함). 줄은 지우지 않습니다. 슬라이드에서 번호표가 사라진 줄은 남겨 두고 알려 주며, 텍스트 상자나 번호표 사본이 지워진 줄은 빠진 쪽을 다시 만듭니다. 한 슬라이드에는 새 번호표가 있고 다른 슬라이드에는 아직 상자가 없으면, 새 상자는 어느 답이든 만들어집니다(`취소`는 아무것도 바꾸지 않음). 상자 안의 번호표 사본은 다음 번호를 셀 때 세지 않고, 다른 도형과 그룹으로 묶인 번호표는 셉니다. 줄만 다시 정렬할 때는 그룹을 그대로 두므로 애니메이션, 클릭 트리거, 대체 텍스트가 그대로 남습니다. 줄을 추가하거나 고쳐야 할 때는 그룹을 풀었다가 다시 묶습니다. 이때 애니메이션은 기본 설정(효과, 시작, 길이, 지연, 방향)으로 순서의 같은 자리에 다시 붙이고 대체 텍스트도 남기며, 그렇게 했다는 것과 유지하지 못한 클릭 트리거 효과를 알려 줍니다. 다른 상자에서 복사해 온 부품이 기존 줄과 같은 줄로 표시되어 있으면, 설명은 바로 옆에 있는 번호표와 함께 남습니다. 번호표 사본이 너무 넓어 슬라이드에 설명이 들어갈 자리가 없으면, 설명은 남겨 두고 그 번호표 사본을 줄이라고 알려 줍니다. 설명 상자가 다른 도형과 함께 묶였거나 두 개 있는 슬라이드는 건너뛰고 알려 줍니다.
+  - **`Add Notes Box`**: 지금 보는 슬라이드(썸네일 창에서 여러 장을 고르면 그 슬라이드마다)의 오른쪽 30% 자리에, PL Tools 구분선이 있으면 그 아래에 0.5pt 검정 테두리, 바탕 없는 상자를 그립니다. 상자 안에는 슬라이드의 번호마다 한 줄씩(같은 번호가 두 번 있으면 한 줄), 번호 순서대로 번호표 사본과 설명 텍스트 상자(11pt, `Apply Font` 글꼴, 모든 텍스트 상자 같은 너비)를 넣습니다. 부품은 그룹으로 묶지 않으므로 설명 칸을 바로 눌러 입력할 수 있습니다. 슬라이드 한 장에서 실행하면 만든 직후 부품이 모두 선택되어 있어 한 번에 끌어 옮길 수 있고, `Add Notes Box`를 다시 누르면 줄이 테두리 안으로 다시 모입니다(옮긴 상자의 테두리를 지웠으면 테두리는 상자가 있는 자리에 다시 그립니다). `Clear Content Below Divider`는 묶이지 않은 상자도 그룹처럼 상자 윗변을 기준으로 통째로 남기거나 지웁니다. 설명은 텍스트 상자에 입력합니다. 길면 줄이 바뀌고, `Add Notes Box`를 다시 누르면 줄이 겹치지 않게 다시 정렬합니다. 슬라이드에 새 번호표가 있으면 목록을 보여 주고 줄을 추가할지 묻습니다(`아니요`는 정렬만 다시 함). 줄은 지우지 않습니다. 슬라이드에서 번호표가 사라진 줄은 남겨 두고 알려 주며, 텍스트 상자나 번호표 사본이 지워진 줄은 빠진 쪽을 다시 만듭니다. 한 슬라이드에는 새 번호표가 있고 다른 슬라이드에는 아직 상자가 없으면, 새 상자는 어느 답이든 만들어집니다(`취소`는 아무것도 바꾸지 않음). 상자 안의 번호표 사본은 다음 번호를 셀 때 세지 않고, 다른 도형과 그룹으로 묶인 번호표는 셉니다. 묶이지 않은 상자는 그룹으로 묶지 않습니다. 줄 추가와 복구도 그 자리에서 하고, 부품에 걸린 애니메이션은 건드리지 않습니다. 이미 그룹인 상자(1.6.0에서 만들었거나 직접 묶은 상자)는 그룹으로 둡니다. 줄만 다시 정렬할 때는 그룹을 그대로 두므로 애니메이션, 클릭 트리거, 대체 텍스트가 그대로 남고, 줄을 추가하거나 고쳐야 할 때는 그룹을 풀었다가 다시 묶습니다. 이때 애니메이션은 기본 설정(효과, 시작, 길이, 지연, 방향)으로 순서의 같은 자리에 다시 붙이고 대체 텍스트도 남기며, 그렇게 했다는 것과 유지하지 못한 클릭 트리거 효과를 알려 줍니다. 다른 상자에서 복사해 온 부품이 기존 줄과 같은 줄로 표시되어 있으면, 설명은 바로 옆에 있는 번호표와 함께 남습니다. 번호표 사본이 너무 넓어 슬라이드에 설명이 들어갈 자리가 없으면, 설명은 남겨 두고 그 번호표 사본을 줄이라고 알려 줍니다. 설명 상자가 다른 도형과 함께 묶였거나 두 개 있는 슬라이드는 건너뛰고 알려 줍니다.
   - **`Add Highlight Box`**: 슬라이드 정중앙에 바탕 없는 사각형을 번호표 색 1.5pt 테두리로 만들고 선택해 둡니다. 가리킬 화면 부분 위로 끌어다 놓으면 됩니다.
   - *(구분선)*
   - **`Badge Settings`**: 색(진빨강·진회색·검정·More Colors), 크기(0.2/0.25/0.3인치), 스타일(1, 2, 3 / A, B, C / a, b, c, Z 다음은 AA). 번호표는 항상 원이고, 숫자는 어두운 색 위에서 흰색, 밝은 색 위에서 검정입니다. 스타일을 바꾸면 1, A, a부터 다시 시작하고, 번호표를 선택한 채 누르면 그 다음 순서를 새 스타일로 씁니다(C 선택, 스타일 1, 2, 3 → 4). 기본값은 진빨강, 0.2인치, 1, 2, 3입니다. (1.6.0에서 모양, 글자색, 크기 직접 입력을 없앴습니다.)
@@ -115,17 +115,17 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
 
 - **`Export Images`**: 숨김 슬라이드를 제외한 슬라이드를 실행마다 새 타임스탬프 하위 폴더에 PNG로 저장합니다. 한글 파일명을 안전하게 보존하며, 리본의 `Slides` 입력 범위(`g_sSlideNumbers`)와 너비 설정이 연동됩니다. 저장 위치는 `문서\PPT_ImageExport`이고, 끝나면 그 폴더를 열어 줍니다. 대량 슬라이드 내보내기 시 ESC 키로 언제든 안전 취소가 가능합니다.
 - **`Copy Slide`**: 지금 보고 있는 슬라이드를 PNG/JPG 이미지로 클립보드에 복사합니다. 너비(Slide Width, 기본 1000px), 테두리(Draw image outline), 포맷(PNG/JPG)은 모두 홈 탭 Settings를 따릅니다. `Send to me`, `Export Images`와 같은 너비를 씁니다. Teams, 메일, 문서에 바로 붙여넣을 수 있습니다.
-- **개발자 탭 기본 설정 (`PL Tools Settings`)**: 이메일 도메인, SMTP 서버와 포트를 사용자별로 저장합니다(글꼴과 스탬프 문구는 홈 탭 메뉴에서 정합니다). `Send to me`는 본인(발신자)에게만 보냅니다. 그룹 헤더 레이블에 현재 설치된 버전(예: `Current Version 1.6.0`)이 동적으로 표시됩니다.
+- **개발자 탭 기본 설정 (`PL Tools Settings`)**: 이메일 도메인, SMTP 서버와 포트를 사용자별로 저장합니다(글꼴과 스탬프 문구는 홈 탭 메뉴에서 정합니다). `Send to me`는 본인(발신자)에게만 보냅니다. 그룹 헤더 레이블에 현재 설치된 버전(예: `Current Version 1.6.1`)이 동적으로 표시됩니다.
 - **다국어(영문/폴란드/한국어) 유니코드 지원 (`PL_MsgBox`)**: Win32 `MessageBoxW` 유니코드 엔진을 전역 탑재하여, 영문 및 폴란드어 Windows/Office 환경에서도 한글 제목, 본문, 알림 메시지가 글자 깨짐(Mojibake) 없이 선명하게 표시됩니다. 이메일 발송 전 확인창(`Confirm Send via Notes`)에서도 긴 본문과 줄바꿈을 안전하게 미리 볼 수 있습니다.
 - **한글 첨부파일명 지원**: `Send to me`와 `Send via Notes`에서 PowerPoint 원본을 첨부하면 UTF-8 MIME 파일명과 호환용 MIME encoded-word를 함께 기록하여 한글 이름이 공란이나 깨진 문자열로 표시되지 않게 합니다.
 - **`Check for Updates`**: 개발자 탭(또는 홈 탭 `Tools` 그룹 끝의 작은 `Check Updates` 버튼)에서 현재 버전과 [공개 PL Tools 정식 릴리즈](https://github.com/KwangBeomPark/03_vba_PPT_Addin/releases)를 비교합니다. 새 버전이 있으면 사용자 확인 후 `%LOCALAPPDATA%\PLToolsPPTAddin\Updates\v버전`에 `.ppam`을 다운로드하고, GitHub 릴리즈의 파일 크기와 SHA-256 digest를 모두 검증합니다. 실행 중인 애드인은 자동 교체하거나 실행하지 않습니다.
-- **새 버전 알림 (`Daily Update Check`)**: 켜져 있으면(기본값) PowerPoint 시작 시 하루(날짜 기준) 한 번 백그라운드에서 최신 릴리즈를 확인합니다. 요청은 비동기로 보내 시작을 지연시키지 않으며, 새 버전이 있으면 홈 탭 `Check Updates` 버튼 라벨이 `Update vX.Y.Z`로, 개발자 탭 버튼 라벨이 `Update Available (vX.Y.Z)`로 바뀝니다. 라벨은 확인 응답이 온 뒤 다음 PL Tools 리본 조작 시점에 갱신됩니다. 자동으로 다운로드하거나 설치하지 않으며, 개발자 탭의 `Daily Update Check`로 끌 수 있습니다. 확인 상태는 레지스트리가 아니라 `%LOCALAPPDATA%\PLToolsPPTAddin\update-check.ini`에 저장됩니다.
+- **새 버전 알림 (`Daily Update Check`)**: 켜져 있으면(기본값) PowerPoint 시작 시 하루(날짜 기준) 한 번 백그라운드에서 최신 릴리즈를 확인합니다. 요청은 비동기로 보내 시작을 지연시키지 않으며, 새 버전이 있으면 홈 탭 `Check Updates` 버튼이 파란 정보 아이콘 대신 빨간 느낌표와 함께 `New vX.Y.Z`로, 개발자 탭 버튼 라벨이 `Update Available (vX.Y.Z)`로 바뀝니다. 확인 응답이 온 뒤 슬라이드나 도형을 클릭하거나, 창을 바꾸거나, 프레젠테이션을 열거나, PL Tools를 쓰면 바로 바뀝니다. 자동으로 다운로드하거나 설치하지 않으며, 개발자 탭의 `Daily Update Check`로 끌 수 있습니다. 확인 상태는 레지스트리가 아니라 `%LOCALAPPDATA%\PLToolsPPTAddin\update-check.ini`에 저장됩니다.
 
 ## 리본 배치
 
-- **홈 탭 오른쪽 끝**: `Email, Share (v1.6.0)`와 `Tools` 그룹을 배치합니다. 그룹 헤더에 현재 버전이 동적으로 노출되며, 슬라이드 범위, 설정, 본인 발송(`Send to me`), 슬라이드 복사(`Copy Slide`), 노트 기반 발송(`Send via Notes`), 폰트, 템플릿, 쪽번호, 매뉴얼 도구를 한곳에서 사용합니다.
+- **홈 탭 오른쪽 끝**: `Email, Share (v1.6.1)`와 `Tools` 그룹을 배치합니다. 그룹 헤더에 현재 버전이 동적으로 노출되며, 슬라이드 범위, 설정, 본인 발송(`Send to me`), 슬라이드 복사(`Copy Slide`), 노트 기반 발송(`Send via Notes`), 폰트, 템플릿, 쪽번호, 매뉴얼 도구를 한곳에서 사용합니다.
 - **개발자 탭**:
-  - **`PL Tools Settings (Current Version 1.6.0)`**: 그룹 헤더에서 현재 버전을 즉시 확인하며, 메일 도메인과 SMTP 서버 정보를 관리합니다.
+  - **`PL Tools Settings (Current Version 1.6.1)`**: 그룹 헤더에서 현재 버전을 즉시 확인하며, 메일 도메인과 SMTP 서버 정보를 관리합니다.
   - **`PL Tools Update`**: `Check for Updates`로 최신 릴리즈를 확인하고, `Daily Update Check`로 자동 확인을 켜고 끕니다.
 
 ### 키보드 단축 키(KeyTip)
@@ -144,7 +144,7 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
 | `Template Tools` | `Alt, H, Y P` | Title `T`, Clear Below `B`, Title Settings `E` (Size `Z`, Color `C`, Divider Position `P`, Divider Weight `W`), Add Stamp `S`, Clear Stamp `R`, Stamp Settings `M` (Text `T`, Color `C`) |
 | `Page Numbers` | `Alt, H, Y B` | Skip First `K`, Format `F`, Whole `W`, Section `E`, Clear No. `C` |
 | `Manual` | `Alt, H, Y D` | Add Badge `A`, Add Notes Box `N`, Add Highlight Box `H`, Badge Settings `G` (Color `C`, Size `Z`, Style `Y`) |
-| `Check Updates` / `Update vX.Y.Z` | `Alt, H, Y U` | |
+| `Check Updates` / `New vX.Y.Z` | `Alt, H, Y U` | |
 | 개발자 탭 기본 설정 | `Alt, L, Y D/S/P` | Email Domain `YD`, SMTP Server `YS`, SMTP Port `YP` |
 | 개발자 탭 업데이트 | `Alt, L, Y U/L` | Check for Updates `YU`, Daily Update Check `YL` |
 
@@ -184,11 +184,12 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
    - `src/vba/Mod07_NotesEmail.bas`
    - `src/vba/Mod08_Update.bas`
    - `src/vba/Mod_RibbonState.bas`
+   - `src/vba/Cls_AppEvents.cls`
 4. `src/ribbon/ribbonManu.xml`을 Custom UI Editor 또는 Office RibbonX 호환 도구로 적용합니다.
 5. PowerPoint에서 매크로 실행을 허용합니다.
 6. VBA 편집기에서 `Debug > Compile VBAProject`를 실행합니다.
 7. 저장소 루트에서 `powershell -ExecutionPolicy Bypass -File scripts\Test-StaticChecks.ps1`를 실행해 정적 소스 검사를 수행합니다.
-8. 서명 전 `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_6_0.pptm`을 실행해 한글 첨부파일명 MIME 헤더를 확인합니다. 1.6.0에 디지털 서명을 적용하고 직접 설치한 뒤 `python scripts\test_page_numbers_live.py` 및 `python scripts\run_full_addin_live_test.py`를 실행해 전 기능 라이브 동작을 검증합니다.
+8. 서명 전 `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_6_1.pptm`을 실행해 한글 첨부파일명 MIME 헤더를 확인하고, `python scripts\test_update_button_live.py`로 홈 탭 업데이트 버튼(빨간 아이콘과 `New vX.Y.Z`, 슬라이드 클릭으로 반영, 네트워크 필요)을 확인합니다. 1.6.1에 디지털 서명을 적용하고 직접 설치한 뒤 `python scripts\test_page_numbers_live.py` 및 `python scripts\run_full_addin_live_test.py`를 실행해 전 기능 라이브 동작을 검증합니다.
 
 ### Excel VBA를 이용한 내부 배포
 
@@ -215,8 +216,9 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 - `src/vba/Mod05_Settings.bas`: 사용자 설정 저장·검증(`PL_Suite` 레지스트리)과 옛 `PLToolsPPTAddin\Settings` 값의 1회 이전
 - `src/vba/Mod06_AutoConfig.bas`: 민감하지 않은 최초 기본값 초기화
 - `src/vba/Mod07_NotesEmail.bas`: 슬라이드 노트의 `[PL_TOOLS_EMAIL]` 파싱과 전송
-- `src/vba/Mod08_Update.bas`: 공개 릴리즈 버전 확인, Semantic Version 비교, 검증된 업데이트 다운로드, 하루 1회 백그라운드 확인과 홈 탭 `Update vX.Y.Z` 라벨
+- `src/vba/Mod08_Update.bas`: 공개 릴리즈 버전 확인, Semantic Version 비교, 검증된 업데이트 다운로드, 하루 1회 백그라운드 확인과 홈 탭 `New vX.Y.Z` 라벨
 - `src/vba/Mod_RibbonState.bas`: RibbonX 콜백과 실제 기능 연결
+- `src/vba/Cls_AppEvents.cls`: PL Tools를 누르지 않아도 백그라운드 업데이트 확인 결과를 홈 탭 버튼에 반영하는 PowerPoint 이벤트
 - `assets/manual.ko.png` / `assets/manual.en.png`: README 사용 흐름 인포그래픽
 - `release/`: 로컬 빌드·서명·패키징 산출물 폴더 (저장소에 넣지 않음. 서명한 설치 파일은 GitHub Releases에 게시)
 - `docs/excel-vba-installer.md`: Excel 설치기가 써야 하는 `PL_Suite` 레지스트리 키 목록
@@ -232,7 +234,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 - `Export Images`가 활성 프레젠테이션을 저장하지 않고, 기존 내보내기 폴더를 보존하며, 새 실행 폴더를 표시하는지 확인합니다.
 - `Clear Content Below Divider`가 PL Tools 구분선 없는 슬라이드를 건너뛰고, 백업 복사본을 만든 뒤 확인된 직접 슬라이드 도형만 삭제하는지 확인합니다.
 - `scripts\Test-StaticChecks.ps1`, `scripts\test_unicode_attachment_live.py`, `scripts\test_page_numbers_live.py`를 실행한 뒤 위의 PowerPoint 내부 컴파일·버튼 검사를 수행합니다.
-- `python scripts\test_badge_ribbon_live.py`(필요하면 `--ppam <서명한 ppam>`)를 실행합니다. 마우스를 슬라이드 위에 둔 채 실제 리본(Alt, H, Y, D, 방향키, Enter)으로 `Manual > Add Badge`를 눌러 번호표 1, 2가 마우스 자리에 생기는지 확인합니다. 매크로를 직접 부르는 시험은 리본 콜백을 거치지 않아, 1.5.4는 버튼이 동작하지 않는데도 통과했습니다. 키 입력을 보내므로 다른 사람이 PC를 쓰지 않을 때만 실행합니다.
+- `python scripts\test_badge_ribbon_live.py`(필요하면 `--ppam <서명한 ppam>`)를 실행합니다. 마우스를 슬라이드 위에 둔 채 실제 리본(Alt, H, Y, D, 방향키, Enter)으로 `Manual > Add Badge`를 눌러 번호표 1, 2가 마우스 자리에 생기는지 확인합니다. 매크로를 직접 부르는 시험은 리본 콜백을 거치지 않아, 1.5.4는 버튼이 동작하지 않는데도 통과했습니다. `--mixed-scale`을 붙여 한 번 더 실행합니다. Windows 화면 배율을 잠깐 바꿔 배율이 다른 모니터 두 대(100%와 150%)를 재현하고 되돌립니다. 키 입력을 보내므로 다른 사람이 PC를 쓰지 않을 때만 실행합니다.
 - `python scripts\test_manual_tools_live.py`(필요하면 `--ppam <서명한 ppam>`)를 실행합니다. 실제 리본으로 `Manual > Add Notes Box`와 `Add Highlight Box`를 눌러 설명 상자(위치, 테두리, 번호 순서의 줄, `Apply Font` 글꼴의 11pt 글자, 줄 추가 전 질문, 남겨 둔 줄, 한 번의 실행 취소)와 강조 상자를 확인합니다. PowerPoint는 설치되지 않은 아시아 글꼴 이름을 버리므로, 시험 동안 한글 글꼴 설정을 맑은 고딕으로 바꿨다가 되돌립니다. 키 입력을 보내므로 다른 사람이 PC를 쓰지 않을 때만 실행합니다.
 - 리본 아이콘과 KeyTip은 `scripts\Test-Icons.ps1`(모든 `imageMso`가 실제 Office 아이콘인지)과 `scripts\Test-RibbonKeytips.ps1`(Office가 실제로 할당한 KeyTip, 읽기 전용)으로 확인합니다. 작업 결과 표시, 실행 취소, 슬라이드 복사, 홈 탭 업데이트 버튼 라벨은 `python scripts\test_ux_features_live.py`로 확인합니다. 키 입력까지 검사하는 `--keys` 옵션은 PowerPoint를 앞으로 가져와 키를 보내므로 다른 작업을 하지 않는 PC에서만 사용합니다.
 

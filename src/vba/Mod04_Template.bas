@@ -17,10 +17,12 @@ Private m_oBadgeLast As Object
 ' with no badge selected is the first (1, A, a). One flag for all presentations.
 Private m_bBadgeRestart As Boolean
 
-' Notes box (Manual > Add Notes Box): a group of a frame and one row per badge,
-' each row a copy of the badge and a text box for its description. Parts carry
-' the PL_NOTES tag (group, frame, badge, text); a row's badge and text box
-' share the PL_NOTES_ROW tag. The look is fixed on purpose (no settings).
+' Notes box (Manual > Add Notes Box): a frame and one row per badge, each row a
+' copy of the badge and a text box for its description, left ungrouped (each
+' part can be clicked and edited directly). A box that is already a group (made
+' by 1.6.0, or grouped by hand) stays a group. Parts carry the PL_NOTES tag
+' (group, frame, badge, text); a row's badge and text box share the
+' PL_NOTES_ROW tag. The look is fixed on purpose (no settings).
 Private Const cNOTES_TAG As String = "PL_NOTES"
 Private Const cNOTES_ROW_TAG As String = "PL_NOTES_ROW"
 Private Const cNOTES_GROUP_NAME As String = "PL_NotesBox"
@@ -557,7 +559,12 @@ Public Sub AddNotesBox()
 
     If targets.Count = 1 And Not lastBox Is Nothing Then
         On Error Resume Next
-        lastBox.Select msoTrue
+        If lastBox.Type = msoGroup Then
+            lastBox.Select msoTrue
+        Else
+            ' A loose box: all its parts, so one drag moves the whole box.
+            NotesPartsRange(lastBox.Parent).Select msoTrue
+        End If
         On Error GoTo ErrHandler
     End If
 
@@ -1101,12 +1108,15 @@ Private Function BadgeMatchesRow(ByVal badge As Shape, ByVal rowId As String) As
     BadgeMatchesRow = (StrComp(Trim$(badge.TextFrame.TextRange.Text), NotesRowIdLabel(rowId), vbBinaryCompare) = 0)
 End Function
 
-' Builds or updates the notes box on one slide and returns its group (Nothing
-' when the slide is skipped). added counts the rows made, repaired the rows
-' that got a lost badge copy or text box back. A whole box is lined up inside
-' its group; otherwise the box is ungrouped and grouped again, and its
-' animation is set again (reapplied counts the effects, notKept the ones that
-' could not be carried over: click triggers, or a failed restore).
+' Builds or updates the notes box on one slide and returns its group, or its
+' frame when the box is loose (Nothing when the slide is skipped). added counts
+' the rows made, repaired the rows that got a lost badge copy or text box back.
+' A new box, and a box whose parts are all loose, is never grouped: it is lined
+' up in place and nothing on its parts (animation, alt text) is touched. A box
+' that is a group stays a group: a whole one is lined up inside it; otherwise
+' it is ungrouped and grouped again, and its animation is set again (reapplied
+' counts the effects, notKept the ones that could not be carried over: click
+' triggers, or a failed restore).
 Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, ByRef added As Long, _
                                ByRef repaired As Long, ByRef reapplied As Long, ByRef notKept As Long, _
                                ByRef noRoom As Boolean) As Shape
@@ -1120,6 +1130,9 @@ Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, 
     Dim effects As Collection
     Dim altText As String
     Dim inPlace As Boolean
+    Dim grouped As Boolean
+    Dim frameColW As Single
+    frameColW = -1
     Set effects = New Collection
     Select Case FindNotesBox(sld, grp, frame)
         Case 0
@@ -1127,11 +1140,23 @@ Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, 
             Set frame = CreateNotesFrame(sld)
             addMissing = True
         Case 1
-            inPlace = NotesBoxIsWhole(sld, grp, frame, addMissing, labels, n)
-            If Not inPlace Then
-                Set effects = UngroupNotesGroups(sld, notKept, altText)
-                Set frame = TopLevelNotesShape(sld, "frame")
-                If frame Is Nothing Then Set frame = CreateNotesFrame(sld)
+            If grp Is Nothing Then
+                ' Every part is loose: it stays loose (no group is made).
+                If frame Is Nothing Then
+                    Set frame = CreateNotesFrame(sld)
+                    frameColW = PlaceFrameAtParts(sld, frame)
+                End If
+            Else
+                grouped = True
+                inPlace = NotesBoxIsWhole(sld, grp, frame, addMissing, labels, n)
+                If Not inPlace Then
+                    Set effects = UngroupNotesGroups(sld, notKept, altText)
+                    Set frame = TopLevelNotesShape(sld, "frame")
+                    If frame Is Nothing Then
+                        Set frame = CreateNotesFrame(sld)
+                        frameColW = PlaceFrameAtParts(sld, frame)
+                    End If
+                End If
             End If
         Case Else
             Exit Function
@@ -1237,10 +1262,27 @@ Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, 
         End If
         rowCount = rowCount + 1
     Next rowKey
+    ' A frame drawn again at the description column was placed for the badge
+    ' copies left then; copies made since may widen the badge column, so the
+    ' frame moves left by the difference and the descriptions stay put.
+    If frameColW >= 0 Then
+        Dim finalColW As Single
+        For i = 0 To rowCount - 1
+            If Not rowBadgeArr(i) Is Nothing Then
+                If rowBadgeArr(i).Width > finalColW Then finalColW = rowBadgeArr(i).Width
+            End If
+        Next i
+        frame.Left = frame.Left - (finalColW - frameColW)
+        frame.Width = frame.Width + (finalColW - frameColW)
+    End If
     noRoom = Not LayoutNotesRows(frame, rowLabelArr, rowBadgeArr, rowTextArr, rowCount)
 
     If inPlace Then
         Set BuildNotesBox = grp
+        Exit Function
+    End If
+    If Not grouped Then
+        Set BuildNotesBox = frame
         Exit Function
     End If
     Set BuildNotesBox = GroupNotesParts(sld)
@@ -1540,25 +1582,100 @@ Private Function LayoutNotesRows(ByVal frame As Shape, ByRef rowLabels() As Stri
     LayoutNotesRows = (textLeft + w <= slideW + 0.5)
 End Function
 
-' Groups every notes part on the slide (frame, rows, and any part left without
-' its partner) into PL_NotesBox, so the box moves as one.
-Private Function GroupNotesParts(ByVal sld As Slide) As Shape
+' A frame drawn again for rows still on the slide goes where those rows are
+' (the box may have been moved or narrowed), not to the place a new box gets:
+' from the description column (its left edge less the badge column, and its
+' right edge), or from the badge copies when no description is left (then no
+' wider than the room to the slide's right margin); never above the slide.
+' Returns the badge column width used for a frame placed at the descriptions
+' (BuildNotesBox corrects it once the badge copies are made), otherwise -1.
+Private Function PlaceFrameAtParts(ByVal sld As Slide, ByVal frame As Shape) As Single
+    PlaceFrameAtParts = -1
+    Dim shp As Shape
+    Dim haveText As Boolean
+    Dim haveBadge As Boolean
+    Dim textLeft As Single
+    Dim textRight As Single
+    Dim badgeLeft As Single
+    Dim colW As Single
+    Dim minTop As Single
+    For Each shp In sld.Shapes
+        Select Case NotesRole(shp)
+            Case "text"
+                If Not haveText Then
+                    textLeft = shp.Left
+                    textRight = shp.Left + shp.Width
+                Else
+                    If shp.Left < textLeft Then textLeft = shp.Left
+                    If shp.Left + shp.Width > textRight Then textRight = shp.Left + shp.Width
+                End If
+                If (Not haveText And Not haveBadge) Or shp.Top < minTop Then minTop = shp.Top
+                haveText = True
+            Case "badge"
+                If Not haveBadge Or shp.Left < badgeLeft Then badgeLeft = shp.Left
+                If shp.Width > colW Then colW = shp.Width
+                If (Not haveText And Not haveBadge) Or shp.Top < minTop Then minTop = shp.Top
+                haveBadge = True
+        End Select
+    Next shp
+    If haveText Then
+        frame.Left = textLeft - cNOTES_GAP - colW - cNOTES_PAD
+        frame.Width = textRight + cNOTES_PAD - frame.Left
+        PlaceFrameAtParts = colW
+    ElseIf haveBadge Then
+        frame.Left = badgeLeft - cNOTES_PAD
+        Dim room As Single
+        room = sld.Parent.PageSetup.SlideWidth - cNOTES_MARGIN - frame.Left
+        If room > 0 And frame.Width > room Then frame.Width = room
+    Else
+        Exit Function
+    End If
+    frame.Top = minTop - cNOTES_PAD
+    If frame.Top < 0 Then frame.Top = 0
+End Function
+
+' Top of the slide's loose notes box: the highest of its top-level parts.
+Private Function NotesBoxTop(ByVal sld As Slide) As Single
+    Dim shp As Shape
+    Dim found As Boolean
+    For Each shp In sld.Shapes
+        Select Case NotesRole(shp)
+            Case "frame", "badge", "text"
+                If Not found Or shp.Top < NotesBoxTop Then NotesBoxTop = shp.Top
+                found = True
+        End Select
+    Next shp
+End Function
+
+' Every notes part at the top level of the slide (frame, rows, and any part
+' left without its partner), or Nothing when there is none.
+Private Function NotesPartsRange(ByVal sld As Slide) As ShapeRange
     Dim positions() As Variant
-    Dim rowCount As Long
+    Dim partCount As Long
     ReDim positions(0 To sld.Shapes.Count)
     Dim shp As Shape
     For Each shp In sld.Shapes
         Select Case NotesRole(shp)
             Case "frame", "badge", "text"
-                positions(rowCount) = shp.ZOrderPosition
-                rowCount = rowCount + 1
+                positions(partCount) = shp.ZOrderPosition
+                partCount = partCount + 1
         End Select
     Next shp
-    If rowCount < 2 Then Exit Function
-    ReDim Preserve positions(0 To rowCount - 1)
+    If partCount = 0 Then Exit Function
+    ReDim Preserve positions(0 To partCount - 1)
+    Set NotesPartsRange = sld.Shapes.Range(positions)
+End Function
+
+' Groups every notes part on the slide into PL_NotesBox again. Only for a box
+' that was a group (BuildNotesBox); a new or loose box is never grouped.
+Private Function GroupNotesParts(ByVal sld As Slide) As Shape
+    Dim parts As ShapeRange
+    Set parts = NotesPartsRange(sld)
+    If parts Is Nothing Then Exit Function
+    If parts.Count < 2 Then Exit Function
 
     Dim grp As Shape
-    Set grp = sld.Shapes.Range(positions).Group
+    Set grp = parts.Group
     grp.Name = cNOTES_GROUP_NAME
     grp.Tags.Add cNOTES_TAG, "group"
     Set GroupNotesParts = grp
@@ -3161,6 +3278,11 @@ End Function
 
 Private Function IsClearableShapeBelowY(ByVal shp As Shape, ByVal cutoffY As Single) As Boolean
     If shp.Top < cutoffY Then Exit Function
+    ' A loose notes box goes or stays as one, by its top, as a grouped one does.
+    Select Case NotesRole(shp)
+        Case "frame", "badge", "text"
+            If NotesBoxTop(shp.Parent) < cutoffY Then Exit Function
+    End Select
 
     If IsPLToolsShapeName(shp.Name) Then Exit Function
 
