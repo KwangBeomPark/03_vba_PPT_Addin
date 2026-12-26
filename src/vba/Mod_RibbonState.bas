@@ -20,12 +20,12 @@ Private bInitialized As Boolean
 Private m_appEvents As Cls_AppEvents
 
 ' Last command's result text. Not shown on the ribbon (a status label there
-' widened the Tools group); kept for the live tests, which read it through
+' widened its group); kept for the live tests, which read it through
 ' RibbonState_GetToolStatus. Progress text is cleared when the command ends.
 Private m_sToolStatus As String
 Private m_bToolStatusIsProgress As Boolean
 
-' Home tab > Template Tools > Title Size: the preset toggles carry the size in
+' PL Tools tab > Add Title > Title Size: the preset toggles carry the size in
 ' their id (tglTitleSize18 -> 18).
 Private Const cTITLE_SIZE_PREFIX As String = "tglTitleSize"
 ' Divider presets carry the value in their id: tglDividerTop45 -> 45 pt,
@@ -41,6 +41,9 @@ Private Const cSTAMP_COLOR_PREFIX As String = "tglStampColor_"
 Private Const cBADGE_FILL_PREFIX As String = "tglBadgeFill_"
 Private Const cBADGE_SIZE_PREFIX As String = "tglBadgeSize"
 Private Const cBADGE_STYLE_PREFIX As String = "tglBadgeStyle_"
+' Table line presets: color, or weight in hundredths of a point (tglTableWeight075).
+Private Const cTABLE_COLOR_PREFIX As String = "tglTableColor_"
+Private Const cTABLE_WEIGHT_PREFIX As String = "tglTableWeight"
 ' Font menus (Apply Font > Font Settings) are built at run time.
 Private Const cRIBBON_NS As String = "http://schemas.microsoft.com/office/2009/07/customui"
 Private Const cMAX_FONT_MENU_ITEMS As Long = 14
@@ -70,7 +73,7 @@ Public Sub Ribbon_onLoad(ribbon As IRibbonUI)
     ' Non-blocking: sends an async request at most once a day. The response is
     ' picked up later by EnsureInitialized, which every ribbon callback calls,
     ' and by the PowerPoint events below (a click on a slide or shape, another
-    ' window), so the Home-tab button shows a new version before PL Tools is used.
+    ' window), so a new version shows on the Home tab before PL Tools is used.
     Call Update_StartBackgroundCheck
     Call RibbonState_HookAppEvents
 
@@ -119,8 +122,10 @@ Private Sub InvalidateSettingsControls()
     Call InvalidateColorControls
     Call InvalidateDividerControls
     Call InvalidatePageNumberFormatControls
+    Call InvalidateTableControls
     g_Ribbon.InvalidateControl "btnApplyFont"
     g_Ribbon.InvalidateControl "btnApplyFontCurrentSlide"
+    g_Ribbon.InvalidateControl "btnApplyFontMain"
     g_Ribbon.InvalidateControl "btnApplyFontMasters"
     Call RibbonState_InvalidateNotesButtons
 End Sub
@@ -294,7 +299,7 @@ End Sub
 Public Sub GetSupertip_FontBtn(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
 
-    If control.Id = "btnApplyFontCurrentSlide" Then
+    If control.Id = "btnApplyFontCurrentSlide" Or control.Id = "btnApplyFontMain" Then
         returnedVal = "Applies the configured fonts only to the slide currently being viewed or selected." & vbCrLf & _
                       "  - Asian Font: " & g_sKoreanFont & vbCrLf & _
                       "  - English Font: " & g_sEnglishFont
@@ -342,7 +347,7 @@ Public Sub OnAction_ImgSave(control As IRibbonControl)
     Call ExportVisibleSlidesAsImages
 End Sub
 
-' Copy Slide uses the Home tab Slide Width (g_lWidth), like Send to me and
+' Copy Slide uses the Slide Width of the Send group (g_lWidth), like Send to me and
 ' Export Images; CopyCurrentSlideAsPng reads it when no width is passed.
 Public Sub OnAction_CopySlidePng(control As IRibbonControl)
     Call BeginCommand
@@ -423,14 +428,9 @@ End Sub
 ' =======================================================
 ' Update & Settings Group Callbacks
 ' =======================================================
-Public Sub GetLabel_EmailGroup(control As IRibbonControl, ByRef returnedVal)
+Public Sub GetLabel_UpdateGroup(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
-    returnedVal = "Email, Share (v" & PL_TOOLS_VERSION & ")"
-End Sub
-
-Public Sub GetLabel_ToolsGroup(control As IRibbonControl, ByRef returnedVal)
-    Call EnsureInitialized
-    returnedVal = "Tools"
+    returnedVal = "Update (v" & PL_TOOLS_VERSION & ")"
 End Sub
 
 Public Sub GetLabel_SettingsGroup(control As IRibbonControl, ByRef returnedVal)
@@ -445,8 +445,14 @@ Public Sub OnAction_CheckForUpdates(control As IRibbonControl)
     Call Update_CheckForLatestRelease
 End Sub
 
-' Home-tab update button: always visible; once a newer version is known it
-' reads New vX.Y.Z with a red "!" icon, so it stands out.
+' Update button: always on the PL Tools tab. Once a newer version is known it
+' reads New vX.Y.Z with a red "!" icon, and a copy of it appears on the Home tab
+' (GetVisible_HomeUpdate), because the PL Tools tab is not always open.
+Public Sub GetVisible_HomeUpdate(control As IRibbonControl, ByRef returnedVal)
+    Call EnsureInitialized
+    returnedVal = Update_IsNewerVersionKnown()
+End Sub
+
 Public Sub GetLabel_HomeUpdate(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
     returnedVal = RibbonState_HomeUpdateLabel()
@@ -461,7 +467,7 @@ End Sub
 ' The button's text and icon, apart from the callbacks so the live test can
 ' read them without the poll every callback runs.
 Public Function RibbonState_HomeUpdateLabel() As String
-    ' Short on purpose: a longer label widens the Tools group.
+    ' Short on purpose: a longer label widens the Home-tab group.
     If Update_IsNewerVersionKnown() Then
         RibbonState_HomeUpdateLabel = "New v" & Update_GetKnownLatestVersion()
     Else
@@ -511,12 +517,14 @@ End Sub
 
 Public Sub RibbonState_InvalidateUpdateBadge()
     If g_Ribbon Is Nothing Then Exit Sub
+    g_Ribbon.InvalidateControl "grpHomeUpdate"
     g_Ribbon.InvalidateControl "btnHomeCheckForUpdates"
+    g_Ribbon.InvalidateControl "btnTabCheckForUpdates"
     g_Ribbon.InvalidateControl "btnCheckForUpdates"
 End Sub
 
 ' =======================================================
-' Template Tools Callbacks
+' Add Title, Page Numbers Callbacks
 ' =======================================================
 Public Sub GetLabel_SkipFirstSlides(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
@@ -592,7 +600,7 @@ Private Sub InvalidateSkipFirstSlidesControls()
 End Sub
 
 ' =======================================================
-' Title Size (Home tab > Template Tools > Title Size)
+' Title Size (PL Tools tab > Add Title > Title Size)
 ' =======================================================
 
 Public Sub GetLabel_TitleSize(control As IRibbonControl, ByRef returnedVal)
@@ -639,7 +647,7 @@ Private Sub InvalidateTitleSizeControls()
 End Sub
 
 ' =======================================================
-' Title Color (Template Tools) and Highlight Color (Apply Font)
+' Title Color (Add Title) and Highlight Color (Table Settings)
 ' =======================================================
 ' Title Color is the stored DividerColor (title text and divider line);
 ' Highlight Color is the stored RedHighlightColor. Registry keys are unchanged.
@@ -717,7 +725,7 @@ Public Sub OnAction_StampColorCustom(control As IRibbonControl)
 End Sub
 
 ' =======================================================
-' Stamp text (Template Tools > Stamp Settings)
+' Stamp text (Add Title > Stamp Settings)
 ' =======================================================
 Public Sub GetLabel_StampText(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
@@ -856,7 +864,7 @@ Private Function SelectedSampleText() As TextRange
         Dim shp As Shape
         Set shp = sel.ShapeRange(1)
         If shp.HasTable Then
-            Set tr = shp.Table.Cell(1, 1).Shape.TextFrame.TextRange
+            Set tr = FirstSelectedCell(shp.Table).Shape.TextFrame.TextRange
         ElseIf shp.HasTextFrame Then
             Set tr = shp.TextFrame.TextRange
         End If
@@ -872,6 +880,21 @@ Private Function SelectedSampleText() As TextRange
         End If
     Next i
 SafeExit:
+End Function
+
+' The top left one of the selected cells; the table's first cell when none is.
+Private Function FirstSelectedCell(ByVal tbl As Table) As Cell
+    Dim r As Long
+    Dim c As Long
+    For r = 1 To tbl.Rows.Count
+        For c = 1 To tbl.Columns.Count
+            If tbl.Cell(r, c).Selected Then
+                Set FirstSelectedCell = tbl.Cell(r, c)
+                Exit Function
+            End If
+        Next c
+    Next r
+    Set FirstSelectedCell = tbl.Cell(1, 1)
 End Function
 
 Private Function CurrentFontFor(ByVal isAsian As Boolean) As String
@@ -959,6 +982,7 @@ Private Sub InvalidateFontControls()
     g_Ribbon.InvalidateControl "dmEnglishFont"
     g_Ribbon.InvalidateControl "btnApplyFont"
     g_Ribbon.InvalidateControl "btnApplyFontCurrentSlide"
+    g_Ribbon.InvalidateControl "btnApplyFontMain"
     g_Ribbon.InvalidateControl "btnApplyFontMasters"
 End Sub
 
@@ -1000,7 +1024,7 @@ Private Sub InvalidateColorControls()
 End Sub
 
 ' =======================================================
-' Divider position and weight (Template Tools), page number format (Page Numbers)
+' Divider position and weight (Add Title), page number format (Page Numbers)
 ' =======================================================
 Public Sub GetLabel_DividerTop(control As IRibbonControl, ByRef returnedVal)
     Call EnsureInitialized
@@ -1111,11 +1135,16 @@ Private Sub InvalidatePageNumberFormatControls()
 End Sub
 
 ' =======================================================
-' Manual menu (Add Badge, Add Notes Box, Add Highlight Box, Badge Settings)
+' Manual group (Add Badge, Renumber Badges, Notes Box, Highlight Box, Badge Settings)
 ' =======================================================
 Public Sub OnAction_AddNumberBadge(control As IRibbonControl)
     Call BeginCommand
     Call AddNumberBadge
+End Sub
+
+Public Sub OnAction_RenumberBadges(control As IRibbonControl)
+    Call BeginCommand
+    Call RenumberBadges
 End Sub
 
 Public Sub OnAction_AddNotesBox(control As IRibbonControl)
@@ -1211,16 +1240,112 @@ Private Sub InvalidateBadgeControls()
     Next controlId
 End Sub
 
+' =======================================================
+' Table group (Table Lines, Table Settings; Highlight is under Font above)
+' =======================================================
+Public Sub OnAction_TableLines(control As IRibbonControl)
+    Call BeginCommand
+    Call FormatTableLines
+End Sub
+
+Public Sub GetLabel_TableColor(control As IRibbonControl, ByRef returnedVal)
+    Call EnsureInitialized
+    returnedVal = "Line Color: " & ColorDisplayName(Settings_GetTableLineColor())
+End Sub
+
+Public Sub GetPressed_TableColor(control As IRibbonControl, ByRef returnedVal)
+    Call EnsureInitialized
+    returnedVal = (StrComp("#" & Mid$(control.Id, Len(cTABLE_COLOR_PREFIX) + 1), Settings_GetTableLineColor(), vbTextCompare) = 0)
+End Sub
+
+Public Sub OnAction_TableColor(control As IRibbonControl, pressed As Boolean)
+    Call EnsureInitialized
+    Call Settings_SaveTableLineColor("#" & Mid$(control.Id, Len(cTABLE_COLOR_PREFIX) + 1))
+    Call InvalidateTableControls
+End Sub
+
+Public Sub OnAction_TableColorCustom(control As IRibbonControl)
+    Call BeginCommand
+    Dim picked As Long
+    If Not PL_PickColor(Settings_HexToRGB(Settings_GetTableLineColor()), picked) Then Exit Sub
+    Call Settings_SaveTableLineColor(Settings_RGBToHex(picked))
+    Call InvalidateTableControls
+End Sub
+
+Public Sub GetLabel_TableWeight(control As IRibbonControl, ByRef returnedVal)
+    Call EnsureInitialized
+    returnedVal = "Line Weight: " & CStr(Settings_GetTableLineWeight()) & " pt"
+End Sub
+
+Public Sub GetPressed_TableWeight(control As IRibbonControl, ByRef returnedVal)
+    Call EnsureInitialized
+    returnedVal = (Abs(Settings_GetTableLineWeight() - TableWeightFromId(control.Id)) < 0.0001!)
+End Sub
+
+Public Sub OnAction_TableWeight(control As IRibbonControl, pressed As Boolean)
+    Call EnsureInitialized
+    Call Settings_SaveTableLineWeight(CStr(TableWeightFromId(control.Id)))
+    Call InvalidateTableControls
+End Sub
+
+Public Sub OnAction_TableWeightCustom(control As IRibbonControl)
+    Call BeginCommand
+    Dim enteredValue As String
+    enteredValue = InputBox("Enter the table line thickness in points (0.25 to 6).", _
+                            "Line Weight", CStr(Settings_GetTableLineWeight()))
+    If Trim$(enteredValue) = "" Then Exit Sub
+    If Not Settings_SaveTableLineWeight(enteredValue) Then
+        PL_MsgBox "Line Weight must be a number between 0.25 and 6 points.", vbExclamation, "Line Weight"
+        Exit Sub
+    End If
+    Call InvalidateTableControls
+End Sub
+
+' tglTableWeight075 -> 0.75
+Private Function TableWeightFromId(ByVal controlId As String) As Single
+    TableWeightFromId = CSng(Val(Mid$(controlId, Len(cTABLE_WEIGHT_PREFIX) + 1))) / 100!
+End Function
+
+Private Sub InvalidateTableControls()
+    If g_Ribbon Is Nothing Then Exit Sub
+
+    Dim controlIds As Variant
+    Dim controlId As Variant
+    controlIds = Array("mnuTableColor", "tglTableColor_808080", "tglTableColor_404040", "tglTableColor_000000", "tglTableColor_002060", _
+                       "mnuTableWeight", "tglTableWeight050", "tglTableWeight075", "tglTableWeight100", _
+                       "tglTableWeight150", "tglTableWeight225")
+    For Each controlId In controlIds
+        g_Ribbon.InvalidateControl CStr(controlId)
+    Next controlId
+End Sub
+
+' Adjust group; the align and distribute buttons are PowerPoint's own.
+Public Sub OnAction_Adjust(control As IRibbonControl)
+    Call BeginCommand
+    Select Case control.Id
+        Case "btnLinesCloser"
+            Call ChangeLineSpacing(-1)
+        Case "btnLinesWider"
+            Call ChangeLineSpacing(1)
+        Case "btnMergeTextMain", "btnMergeText"
+            Call MergeTextBoxes(False)
+        Case "btnMergeTextOneFormat"
+            Call MergeTextBoxes(True)
+        Case "btnSplitText"
+            Call SplitTextBoxes
+    End Select
+End Sub
+
 Public Sub OnAction_Template(control As IRibbonControl)
     Call BeginCommand
     Select Case control.Id
-        Case "btnAddSlideTitle"
+        Case "btnAddTitleMain", "btnAddSlideTitle"
             Call AddSlideTitleLine
         Case "btnStampSecurity"
             Call ApplySecurityLabel
         Case "btnClearSecurityStamp"
             Call ClearSecurityLabel
-        Case "btnPageNumbersWhole"
+        Case "btnPageNumbersMain", "btnPageNumbersWhole"
             Call ApplySectionPageNumbers(0)
         Case "btnPageNumbersSection"
             Call ApplySectionPageNumbers(1)

@@ -1,10 +1,9 @@
 """
-Live check of Manual > Add Notes Box and Add Highlight Box (1.6.1) in real
+Live check of PL Tools > Notes Box and Highlight Box in real
 PowerPoint, with both buttons pressed through the ribbon at least once.
 
 What it checks:
-  - Add Notes Box (ribbon: Alt, H, the Manual KeyTip, arrow keys, Enter; a
-    letter typed into the open menu did not reach it here) on a slide with badges
+  - Add Notes Box (ribbon: Alt and the button's KeyTips) on a slide with badges
     1-3: a box in the right 30% (0.5 pt black outline, no fill), its parts
     left ungrouped and all selected, with one row per badge in order, each a
     badge copy and an 11 pt text box in the Apply Font fonts, all text boxes
@@ -85,8 +84,6 @@ import tempfile
 import threading
 import time
 import traceback
-import zipfile
-import xml.etree.ElementTree as ET
 
 import winreg
 
@@ -103,7 +100,6 @@ import test_ux_features_live as live  # noqa: E402
 SCRATCH = "PLToolsPPTAddin_v9_9_6"
 SETTINGS_KEY = r"Software\VB and VBA Program Settings\PL_Suite\App_PPT"
 TEST_KOREAN_FONT = "Malgun Gothic"
-NS = "{http://schemas.microsoft.com/office/2009/07/customui}"
 IDOK, IDCANCEL, IDYES, IDNO = 1, 2, 6, 7
 results = []
 # What finish_session needs once run_test has returned: whether PowerPoint was
@@ -177,28 +173,14 @@ def tap(pid, vk):
     time.sleep(0.45)
 
 
-def manual_keys(ppam):
-    """The Manual menu KeyTip and the down-arrow presses from its first item to
-    Add Notes Box and to Add Highlight Box, read from the add-in under test."""
-    with zipfile.ZipFile(ppam) as z:
-        root = ET.fromstring(z.read("customUI/customUI14.xml"))
-    menu = next(m for m in root.iter(NS + "menu") if m.get("id") == "mnuManual")
-    items = [c.get("id") for c in menu if c.tag != NS + "menuSeparator"]
-    return menu.get("keytip"), items.index("btnAddNotesBox"), items.index("btnAddHighlightBox")
-
-
-def press(hwnd, pid, menu_tip, downs):
-    """Alt, H, the menu KeyTip, then Down x downs and Enter."""
+def press(hwnd, pid, keys):
+    """Alt, then the button's KeyTips (live.ribbon_keys)."""
     live.bring_to_front(hwnd)
     tap(pid, win32con.VK_ESCAPE)
     tap(pid, win32con.VK_ESCAPE)
     tap(pid, win32con.VK_MENU)
-    for ch in "H" + menu_tip:
+    for ch in keys:
         tap(pid, ord(ch))
-    time.sleep(0.8)
-    for _ in range(downs):
-        tap(pid, win32con.VK_DOWN)
-    tap(pid, win32con.VK_RETURN)
     time.sleep(1.5)
 
 
@@ -287,15 +269,15 @@ def main():
     args = ap.parse_args()
     ppam = os.path.abspath(args.ppam) if args.ppam else live.latest_ppam()
     print(f"[info] add-in under test: {ppam}")
-    menu_tip, notes_downs, highlight_downs = manual_keys(ppam)
-    print(f"[info] Manual: Alt, H, {menu_tip}; Down x {notes_downs} notes, x {highlight_downs} highlight")
+    notes_keys, highlight_keys = (live.ribbon_keys(ppam, i) for i in ("btnAddNotesBox", "btnAddHighlightBox"))
+    print(f"[info] Alt, then {notes_keys} notes box, {highlight_keys} highlight box")
     if live.powerpoint_running():
         raise SystemExit("PowerPoint is running; close it before running this test.")
 
     saved_font = read_korean_font()
     error = None
     try:
-        run_test(ppam, menu_tip, notes_downs, highlight_downs)
+        run_test(ppam, notes_keys, highlight_keys)
     except Exception:  # noqa: BLE001
         error = traceback.format_exc()
     # run_test has returned (and the error, if any, is now text), so its
@@ -319,7 +301,7 @@ def main():
     sys.exit(1 if failed else 0)
 
 
-def run_test(ppam, menu_tip, notes_downs, highlight_downs):
+def run_test(ppam, notes_keys, highlight_keys):
     tmp = tempfile.mkdtemp(prefix="manual-tools-")
     copy = os.path.join(tmp, SCRATCH + ".ppam")
     shutil.copyfile(ppam, copy)
@@ -396,7 +378,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
         # 1. Add Notes Box through the ribbon.
         mark = len(dialogs.seen)
         dialogs.answer = IDOK
-        press(hwnd, pid, menu_tip, notes_downs)
+        press(hwnd, pid, notes_keys)
         parts = loose_parts(sld)
         record("Ribbon Add Notes Box leaves its 7 parts ungrouped", notes_groups(sld) == [] and len(parts) == 7,
                (len(notes_groups(sld)), sorted(tag(p, "PL_NOTES") for p in parts)))
@@ -776,7 +758,7 @@ def run_test(ppam, menu_tip, notes_downs, highlight_downs):
 
         # 7. Add Highlight Box through the ribbon.
         before = sld3.Shapes.Count
-        press(hwnd, pid, menu_tip, highlight_downs)
+        press(hwnd, pid, highlight_keys)
         hl = [sld3.Shapes(i) for i in range(1, sld3.Shapes.Count + 1) if sld3.Shapes(i).Name == "PL_HighlightBox"]
         ok = len(hl) == 1 and sld3.Shapes.Count == before + 1
         if ok:

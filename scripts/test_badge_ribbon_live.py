@@ -1,13 +1,11 @@
 """
-Live check that Manual > Add Badge works when pressed through the real
+Live check that PL Tools > Add Badge works when pressed through the real
 PowerPoint ribbon, not only when its macro is run directly.
 
 Why: in 1.5.4 the button used idQ and PowerPoint never called its VBA
 callback, while every test passed because the tests ran the macro with
-Application.Run. This test presses the button the way a user does: Alt, H and
-the menu's KeyTip (Y, D since 1.6.0, read from the add-in under test) open the
-menu, the arrow keys move to Add Badge and Enter presses it,
-with the mouse resting over the slide. It checks that badges 1 and 2 appear at
+Application.Run. This test presses the button the way a user does: Alt and the
+button's KeyTips (P L, B since 1.7.0, read from the add-in under test), with the mouse resting over the slide. It checks that badges 1 and 2 appear at
 the mouse pointer and that the new badge is selected.
 
 Usage (PowerPoint closed, nobody else using the PC: it brings PowerPoint to the
@@ -37,8 +35,6 @@ import sys
 import tempfile
 import time
 import traceback
-import zipfile
-import xml.etree.ElementTree as ET
 
 import win32api
 import win32con
@@ -51,7 +47,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_ux_features_live as live  # noqa: E402
 
 SCRATCH = "PLToolsPPTAddin_v9_9_7"
-NS = "{http://schemas.microsoft.com/office/2009/07/customui}"
 POINTS = [(300, 200), (600, 350)]
 results = []
 # What finish_session needs once run_test has returned.
@@ -105,20 +100,6 @@ def use_other_scale(step, dpi):
     raise RuntimeError("The display scale could not be changed.")
 
 
-def add_badge_position(ppam):
-    """The KeyTip of the Home-tab menu that holds Add Badge and the down-arrow
-    presses from its first item to Add Badge, read from the ribbon inside the
-    add-in under test."""
-    with zipfile.ZipFile(ppam) as z:
-        root = ET.fromstring(z.read("customUI/customUI14.xml"))
-    for menu in root.iter(NS + "menu"):
-        items = [c for c in menu if c.tag != NS + "menuSeparator"]
-        for i, c in enumerate(items):
-            if c.get("onAction") == "OnAction_AddNumberBadge":
-                return menu.get("keytip"), i
-    raise SystemExit("Add Badge (onAction OnAction_AddNumberBadge) is not in any menu.")
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ppam", default=None)
@@ -129,8 +110,8 @@ def main():
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
     ppam = os.path.abspath(args.ppam) if args.ppam else live.latest_ppam()
     print(f"[info] add-in under test: {ppam}")
-    menu_keytip, downs = add_badge_position(ppam)
-    print(f"[info] Add Badge: Alt, H, {', '.join(menu_keytip)}, {downs} x Down, Enter")
+    keys = live.ribbon_keys(ppam, "btnAddNumberBadge")
+    print(f"[info] Add Badge: Alt, {', '.join(keys)}")
     if live.powerpoint_running():
         raise SystemExit("PowerPoint is running; close it before running this test.")
     error = None
@@ -138,7 +119,7 @@ def main():
     try:
         if scale:
             use_other_scale(*scale)
-        run_test(ppam, menu_keytip, downs, scale)
+        run_test(ppam, keys, scale)
     except Exception:  # noqa: BLE001
         error = traceback.format_exc()
     finally:
@@ -162,7 +143,7 @@ def main():
     sys.exit(1 if failed else 0)
 
 
-def run_test(ppam, menu_keytip, downs, scale=None):
+def run_test(ppam, keys, scale=None):
     tmp = tempfile.mkdtemp(prefix="badge-ribbon-")
     SESSION["tmp"] = tmp
     copy = os.path.join(tmp, SCRATCH + ".ppam")
@@ -217,12 +198,8 @@ def run_test(ppam, menu_keytip, downs, scale=None):
             tap(pid, win32con.VK_ESCAPE)
             tap(pid, win32con.VK_ESCAPE)
             tap(pid, win32con.VK_MENU)
-            for ch in "H" + menu_keytip:
+            for ch in keys:
                 tap(pid, ord(ch))
-            time.sleep(0.8)
-            for _ in range(downs):
-                tap(pid, win32con.VK_DOWN)
-            tap(pid, win32con.VK_RETURN)
             time.sleep(1.0)
 
         b = badges()

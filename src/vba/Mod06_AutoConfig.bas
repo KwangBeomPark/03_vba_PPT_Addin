@@ -16,6 +16,8 @@ Public Const cAUTO_STAMP_COLOR As String = "#808080"
 Public Const cAUTO_BADGE_FILL_COLOR As String = "#C00000"
 Public Const cAUTO_BADGE_SIZE As Single = 0.2!
 Public Const cAUTO_BADGE_STYLE As String = "number"
+Public Const cAUTO_TABLE_LINE_COLOR As String = "#808080"
+Public Const cAUTO_TABLE_LINE_WEIGHT As Single = 1!
 
 Public Function AutoConfig_GetSenderEmail() As String
     ' Developer can customize how the sender email is generated based on their company environment.

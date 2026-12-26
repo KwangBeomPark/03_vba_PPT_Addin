@@ -26,6 +26,10 @@ Private m_bBadgeRestart As Boolean
 Private Const cNOTES_TAG As String = "PL_NOTES"
 Private Const cNOTES_ROW_TAG As String = "PL_NOTES_ROW"
 Private Const cNOTES_GROUP_NAME As String = "PL_NotesBox"
+' On the badge copy of a row kept by Renumber Badges after its badge was deleted.
+Private Const cNOTES_KEPT_LABEL As String = "?"
+Private Const cNOTES_BLOCKED_TEXT As String = "The notes box on this slide is grouped with other shapes, or there is more " & _
+    "than one notes box, so its rows cannot be told apart. Ungroup it from the other shapes, or keep one notes box,"
 Private Const cNOTES_LEFT_RATIO As Single = 0.7!     ' the box takes the right 30%
 Private Const cNOTES_MARGIN As Single = 18!          ' from the slide edge
 Private Const cNOTES_BELOW_DIVIDER As Single = 9!    ' gap under a PL Tools title divider
@@ -58,7 +62,7 @@ Private Const cSTAMP_BAND_TOLERANCE As Single = 6
 Private Const cSTAMP_CENTER_TOLERANCE_RATIO As Single = 0.1
 
 ' =====================================================================
-' Badge (Template Tools > Add Badge, Badge Settings)
+' Badge (Manual > Add Badge, Badge Settings)
 ' =====================================================================
 ' Adds the next badge (circle or rounded square) to the slide being viewed and
 ' selects it. A badge holds a position written in the chosen style:
@@ -68,6 +72,9 @@ Private Const cSTAMP_CENTER_TOLERANCE_RATIO As Single = 0.1
 '   otherwise 1 right after the style was changed; otherwise the last position
 '   made in this presentation this session + 1; with none yet, the highest
 '   badge position in the presentation + 1 (1 at first).
+' Inserting: when that position comes from a selected badge and is already on
+'   the slide, the badges from there on move up by one with their notes box rows
+'   (MakeRoomForBadge). Later slides are not changed (Renumber Badges there).
 ' Place: at the mouse pointer when it is over the slide (the command was run
 '   from the keyboard, e.g. a Quick Access Toolbar Alt+number shortcut);
 '   otherwise next to the selected badge, then next to the highest badge on
@@ -100,7 +107,28 @@ Public Sub AddNumberBadge()
     Call GetSelectedBadge(win, selectedBadge, selectedShape)
 
     Dim number As Long
-    number = NextBadgeNumber(pres, selectedBadge)
+    number = NextBadgeNumber(sld, selectedBadge)
+
+    ' Inserting: only when the selected badge is written in the style new badges
+    ' get (an A selected while numbers are set does not move the numbers).
+    Dim inserting As Boolean
+    If Not selectedBadge Is Nothing Then
+        If BadgeNumber(selectedBadge) >= 0 Then
+            If LabelStyle(ShapeLabel(selectedBadge)) = LabelStyle(BadgeLabel(number)) Then
+                inserting = SlideHasBadge(sld, BadgeLabel(number))
+            End If
+        End If
+    End If
+    Dim notesGroup As Shape
+    Dim notesFrame As Shape
+    If inserting Then
+        If FindNotesBox(sld, notesGroup, notesFrame) = 2 Then
+            PL_MsgBox "Badge " & BadgeLabel(number) & " is already on this slide, so the badges from there on and their " & _
+                      "notes box rows would move up by one. " & cNOTES_BLOCKED_TEXT & " and add the badge again. " & _
+                      "Nothing was changed.", vbExclamation, "Badge"
+            Exit Sub
+        End If
+    End If
 
     Dim sizePt As Single
     sizePt = Settings_GetBadgeSize() * 72!
@@ -109,7 +137,10 @@ Public Sub AddNumberBadge()
     Dim topPos As Single
     Call BadgePosition(win, sld, sizePt, selectedBadge, selectedShape, leftPos, topPos)
 
+    Dim changing As Boolean
+    changing = True
     PL_BeginUndoEntry
+    If inserting Then Call MakeRoomForBadge(sld, number)
     Dim shp As Shape
     Set shp = CreateBadgeShape(sld, number, leftPos, topPos, sizePt)
 
@@ -117,12 +148,21 @@ Public Sub AddNumberBadge()
     On Error Resume Next
     shp.Select msoTrue
     On Error GoTo ErrHandler
-    Call RememberBadgeNumber(pres, number)
+    ' After an insertion the next badge added without one selected goes on from
+    ' the highest number on the slide, not from the one put in between.
+    If inserting Then
+        Call RememberBadgeNumber(pres, HighestInStyle(AllSlideBadges(sld), LabelStyle(BadgeLabel(number))))
+    Else
+        Call RememberBadgeNumber(pres, number)
+    End If
     PL_ReportResult "Badge " & BadgeLabel(number)
     Exit Sub
 
 ErrHandler:
-    PL_MsgBox "Error #" & Err.Number & vbCrLf & Err.Description, vbCritical, cRoutine
+    Dim errText As String
+    errText = "Error #" & Err.Number & vbCrLf & Err.Description
+    If changing Then errText = errText & vbCrLf & vbCrLf & "Use Undo (Ctrl+Z) to take back what was changed."
+    PL_MsgBox errText, vbCritical, cRoutine
 End Sub
 
 ' A badge on the slide. The badge copies inside a notes box are not: they must
@@ -166,10 +206,13 @@ End Function
 
 ' A position written in the chosen badge style: 27 -> "27", "AA" or "aa".
 Private Function BadgeLabel(ByVal number As Long) As String
-    Dim style As String
-    style = Settings_GetBadgeStyle()
+    BadgeLabel = BadgeLabelIn(number, Settings_GetBadgeStyle())
+End Function
+
+' The same in a given style: number, upper or lower.
+Private Function BadgeLabelIn(ByVal number As Long, ByVal style As String) As String
     If style = "number" Or number < 1 Then
-        BadgeLabel = CStr(number)
+        BadgeLabelIn = CStr(number)
         Exit Function
     End If
     Dim n As Long
@@ -181,7 +224,7 @@ Private Function BadgeLabel(ByVal number As Long) As String
         n = n \ 26
     Loop
     If style = "lower" Then s = LCase$(s)
-    BadgeLabel = s
+    BadgeLabelIn = s
 End Function
 
 ' Called when the badge style changes: the next badge starts again at 1, A or a.
@@ -195,13 +238,15 @@ Private Sub GetSelectedBadge(ByVal win As DocumentWindow, ByRef badge As Shape, 
     Dim sel As Selection
     Set sel = win.Selection
     If sel.Type = ppSelectionShapes Or sel.Type = ppSelectionText Then
-        Set firstShape = sel.ShapeRange(1)
+        Set firstShape = PL_SelectedShapes(sel)(1)
         If IsBadgeShape(firstShape) Then Set badge = firstShape
     End If
 SafeExit:
 End Sub
 
-Private Function NextBadgeNumber(ByVal pres As Presentation, ByVal selectedBadge As Shape) As Long
+Private Function NextBadgeNumber(ByVal sld As Slide, ByVal selectedBadge As Shape) As Long
+    Dim pres As Presentation
+    Set pres = sld.Parent
     If Not selectedBadge Is Nothing Then
         If BadgeNumber(selectedBadge) >= 0 Then
             NextBadgeNumber = BadgeNumber(selectedBadge) + 1
@@ -216,6 +261,11 @@ Private Function NextBadgeNumber(ByVal pres As Presentation, ByVal selectedBadge
     lastNumber = RememberedBadgeNumber(pres)
     If lastNumber = 0 Then lastNumber = HighestBadgeNumber(pres, Nothing)
     NextBadgeNumber = lastNumber + 1
+    ' The remembered number is not taken back by Undo; never repeat a number
+    ' that is on this slide.
+    If SlideHasBadge(sld, BadgeLabel(NextBadgeNumber)) Then
+        NextBadgeNumber = HighestInStyle(AllSlideBadges(sld), LabelStyle(BadgeLabel(NextBadgeNumber))) + 1
+    End If
 End Function
 
 Private Function BadgeKey(ByVal pres As Presentation) As String
@@ -230,9 +280,14 @@ Private Function RememberedBadgeNumber(ByVal pres As Presentation) As Long
 End Function
 
 Private Sub RememberBadgeNumber(ByVal pres As Presentation, ByVal number As Long)
+    Call SetRememberedBadge(pres, number)
+    m_bBadgeRestart = False
+End Sub
+
+' Without ending the restart a badge style change asked for.
+Private Sub SetRememberedBadge(ByVal pres As Presentation, ByVal number As Long)
     If m_oBadgeLast Is Nothing Then Set m_oBadgeLast = CreateObject("Scripting.Dictionary")
     m_oBadgeLast(BadgeKey(pres)) = number
-    m_bBadgeRestart = False
 End Sub
 
 ' Highest badge position in the presentation, or on one slide when onlySlide is set.
@@ -366,14 +421,6 @@ Private Function CreateBadgeShape(ByVal sld As Slide, ByVal number As Long, ByVa
     shp.Fill.Solid
     shp.Fill.ForeColor.RGB = fillRgb
 
-    ' Smaller type for two and three characters so the label fits the badge.
-    Dim fontScale As Single
-    Select Case Len(label)
-        Case 1: fontScale = 0.62!
-        Case 2: fontScale = 0.5!
-        Case Else: fontScale = 0.4!
-    End Select
-
     With shp.TextFrame
         .AutoSize = ppAutoSizeNone
         .WordWrap = msoFalse
@@ -387,7 +434,7 @@ Private Function CreateBadgeShape(ByVal sld As Slide, ByVal number As Long, ByVa
             .ParagraphFormat.Alignment = ppAlignCenter
             .Font.Name = TemplateEnglishFont()
             .Font.Bold = msoTrue
-            .Font.Size = sizePt * fontScale
+            .Font.Size = sizePt * BadgeFontScale(Len(label))
             .Font.Color.RGB = BadgeTextColorFor(fillRgb)
         End With
     End With
@@ -405,6 +452,16 @@ Failed:
     Err.Raise errNumber, "CreateBadgeShape", errDescription
 End Function
 
+' Type size as a share of the badge size: smaller for two and three characters
+' so the label fits the badge.
+Private Function BadgeFontScale(ByVal labelLength As Long) As Single
+    Select Case labelLength
+        Case 0, 1: BadgeFontScale = 0.62!
+        Case 2: BadgeFontScale = 0.5!
+        Case Else: BadgeFontScale = 0.4!
+    End Select
+End Function
+
 ' White or black text for a fill color by the YIQ brightness rule (black from
 ' 128 up): dark red, gray and black get white; yellow and light colors black.
 Private Function BadgeTextColorFor(ByVal fillRgb As Long) As Long
@@ -420,6 +477,522 @@ Private Function BadgeTextColorFor(ByVal fillRgb As Long) As Long
         BadgeTextColorFor = &HFFFFFF
     End If
 End Function
+
+' =====================================================================
+' Renumber Badges (Manual > Renumber Badges) and the shift Add Badge makes
+' =====================================================================
+' Closes the gaps in the badge numbers on the slide being viewed: 1, 2, 4
+' become 1, 2, 3. The order is that of the numbers, not of the places on the
+' slide. Badges with the same number (one step pointed out twice) keep sharing
+' one. Numbers, capital and small letters are three sequences of their own, and
+' every badge keeps the style it is written in.
+' First number: 1, unless the slide goes on from the nearest earlier slide with
+' badges (BadgeSequenceStart).
+' Notes box rows follow their badge. A row whose badge is gone from the slide is
+' deleted when it has no text; when it has text the user is asked once, and a
+' row that is kept goes to the bottom marked cNOTES_KEPT_LABEL, so its old
+' number cannot be mistaken for the badge that has that number now.
+' Text inside descriptions ("after step 2") is never changed.
+Public Sub RenumberBadges()
+    Const cRoutine As String = "RenumberBadges"
+    Const cTITLE As String = "Renumber Badges"
+    On Error GoTo ErrHandler
+
+    If Presentations.Count = 0 Then
+        PL_MsgBox "No presentation is currently open.", vbExclamation, cTITLE
+        Exit Sub
+    End If
+    Dim sld As Slide
+    On Error Resume Next
+    Set sld = ActiveWindow.View.Slide
+    On Error GoTo ErrHandler
+    If sld Is Nothing Then
+        PL_MsgBox "Open a slide in Normal view, then renumber its badges.", vbExclamation, cTITLE
+        Exit Sub
+    End If
+
+    ' Rows are paired by their ids, so rows of two boxes would get mixed up.
+    Dim grp As Shape
+    Dim frame As Shape
+    If FindNotesBox(sld, grp, frame) = 2 Then
+        PL_MsgBox cNOTES_BLOCKED_TEXT & " and renumber again. Nothing was changed.", vbExclamation, cTITLE
+        Exit Sub
+    End If
+
+    ' Without badges a notes box may still have the rows of deleted ones.
+    Dim badges As Collection
+    Set badges = AllSlideBadges(sld)
+    If badges.Count = 0 And CollectNotesParts(sld).Count = 0 Then
+        PL_MsgBox "There are no badges on this slide.", vbExclamation, cTITLE
+        Exit Sub
+    End If
+
+    ' 1. Work everything out and ask; nothing changes yet.
+    Dim labelMap As Object
+    Set labelMap = CreateObject("Scripting.Dictionary")
+    Dim changes As Long
+    Dim continuedNote As String
+    Dim styleName As Variant
+    For Each styleName In Array("number", "upper", "lower")
+        If Not MapBadgeSequence(sld, badges, CStr(styleName), labelMap, changes, continuedNote) Then
+            PL_ReportResult "Canceled", False
+            Exit Sub
+        End If
+    Next styleName
+
+    Dim emptyRows As Collection
+    Dim textRows As Collection
+    Dim rowList As String
+    Call FindRowsWithoutBadge(sld, labelMap, emptyRows, textRows, rowList, changes)
+
+    Dim deleteTextRows As Boolean
+    If textRows.Count > 0 Then
+        Select Case PL_MsgBox("The badges of these notes box rows are no longer on the slide, but the rows have text:" & _
+                              vbCrLf & rowList & vbCrLf & vbCrLf & "Delete these rows?" & vbCrLf & _
+                              "(No: keep them at the bottom of the box, marked " & cNOTES_KEPT_LABEL & ". Cancel: change nothing.)", _
+                              vbYesNoCancel + vbQuestion + vbDefaultButton2, cTITLE)
+            Case vbYes
+                deleteTextRows = True
+            Case vbNo
+                deleteTextRows = False
+            Case Else
+                PL_ReportResult "Canceled", False
+                Exit Sub
+        End Select
+    End If
+
+    If changes = 0 And emptyRows.Count + textRows.Count = 0 Then
+        If continuedNote = "" Then
+            PL_MsgBox "The badge numbers are already in order.", vbInformation, cTITLE
+        Else
+            PL_MsgBox "The badge numbers are already in order. " & continuedNote, vbInformation, cTITLE
+        End If
+        PL_ReportResult "In order"
+        Exit Sub
+    End If
+
+    ' 2. Change.
+    Dim changing As Boolean
+    changing = True
+    PL_BeginUndoEntry
+    Call DeleteNotesRows(emptyRows)
+    If deleteTextRows Then
+        Call DeleteNotesRows(textRows)
+    Else
+        Call MarkRowsKept(textRows)
+    End If
+    Call ApplyBadgeLabels(sld, badges, labelMap)
+
+    Dim reapplied As Long
+    Dim notKept As Long
+    If emptyRows.Count + textRows.Count > 0 Then
+        Dim added As Long
+        Dim repaired As Long
+        Dim noRoom As Boolean
+        Dim built As Shape
+        Set built = BuildNotesBox(sld, False, added, repaired, reapplied, notKept, noRoom)
+    End If
+
+    ' The next badge added without one selected goes on from this slide.
+    Dim highest As Long
+    highest = HighestInStyle(badges, Settings_GetBadgeStyle())
+    If highest > 0 Then Call SetRememberedBadge(sld.Parent, highest)
+
+    If reapplied + notKept > 0 Then
+        Dim animNote As String
+        animNote = "The notes box was ungrouped and grouped again to repair its rows. Its animation was set again with " & _
+                   "the basic settings (effect, start, duration, delay, direction)."
+        If notKept > 0 Then animNote = animNote & " " & notKept & _
+                                       " effect(s) could not be kept as they were (click triggers, or ones that could not be set again)."
+        PL_MsgBox animNote & " Check it in the Animation Pane, or use Undo (Ctrl+Z).", vbInformation, cTITLE
+    End If
+    PL_ReportResult "Renumbered"
+    Exit Sub
+
+ErrHandler:
+    Dim errText As String
+    errText = "Error #" & Err.Number & vbCrLf & Err.Description
+    If changing Then errText = errText & vbCrLf & vbCrLf & "Use Undo (Ctrl+Z) to take back what was changed."
+    PL_MsgBox errText, vbCritical, cRoutine
+End Sub
+
+' Every badge on the slide whose text is a position, groups included, copies
+' with the same number too (CollectSlideBadges keeps one per label).
+Private Function AllSlideBadges(ByVal sld As Slide) As Collection
+    Dim found As Collection
+    Set found = New Collection
+    Dim shp As Shape
+    For Each shp In sld.Shapes
+        Call AddBadgesIn(shp, found)
+    Next shp
+    Set AllSlideBadges = found
+End Function
+
+Private Sub AddBadgesIn(ByVal shp As Shape, ByVal found As Collection)
+    If NotesRole(shp) <> "" Then Exit Sub
+    Dim subShp As Shape
+    If shp.Type = msoGroup Then
+        For Each subShp In shp.GroupItems
+            Call AddBadgesIn(subShp, found)
+        Next subShp
+    ElseIf IsBadgeShape(shp) Then
+        If BadgeNumber(shp) >= 0 Then found.Add shp
+    End If
+End Sub
+
+Private Function ShapeLabel(ByVal shp As Shape) As String
+    ShapeLabel = Trim$(shp.TextFrame.TextRange.Text)
+End Function
+
+' The badge style a label is written in: number, upper or lower.
+Private Function LabelStyle(ByVal label As String) As String
+    If Not (label Like "*[!0-9]*") Then
+        LabelStyle = "number"
+    ElseIf label = UCase$(label) Then
+        LabelStyle = "upper"
+    Else
+        LabelStyle = "lower"
+    End If
+End Function
+
+' One form for labels that mean the same position ("03" and "3"), so a badge and
+' its row are matched whichever way someone typed the number.
+Private Function LabelKey(ByVal label As String) As String
+    LabelKey = label
+    If BadgeTextNumber(label) >= 0 Then LabelKey = BadgeLabelIn(BadgeTextNumber(label), LabelStyle(label))
+End Function
+
+Private Function SlideHasBadge(ByVal sld As Slide, ByVal label As String) As Boolean
+    Dim shp As Shape
+    For Each shp In AllSlideBadges(sld)
+        If LabelKey(ShapeLabel(shp)) = LabelKey(label) Then SlideHasBadge = True
+    Next shp
+End Function
+
+Private Function HighestInStyle(ByVal badges As Collection, ByVal styleName As String) As Long
+    Dim shp As Shape
+    For Each shp In badges
+        If LabelStyle(ShapeLabel(shp)) = styleName Then
+            If BadgeNumber(shp) > HighestInStyle Then HighestInStyle = BadgeNumber(shp)
+        End If
+    Next shp
+End Function
+
+' Adds old label (LabelKey) -> new label for every badge label of one style (the unchanged
+' ones too: labelMap also says which labels are on the slide). changes counts
+' the ones that differ. False when the user canceled.
+Private Function MapBadgeSequence(ByVal sld As Slide, ByVal badges As Collection, ByVal styleName As String, _
+                                  ByVal labelMap As Object, ByRef changes As Long, ByRef continuedNote As String) As Boolean
+    MapBadgeSequence = True
+    Dim used As Object
+    Set used = CreateObject("Scripting.Dictionary")
+    Dim shp As Shape
+    Dim smallest As Long
+    Dim highest As Long
+    Dim n As Long
+    smallest = -1
+    For Each shp In badges
+        If LabelStyle(ShapeLabel(shp)) = styleName Then
+            n = BadgeNumber(shp)
+            used(n) = True
+            If smallest < 0 Or n < smallest Then smallest = n
+            If n > highest Then highest = n
+        End If
+    Next shp
+    If smallest < 0 Then Exit Function
+
+    ' The rows still tell where the numbers started when the first badges are gone.
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim rowKeys As Object
+    Dim rowKey As Variant
+    Dim label As String
+    Dim smallestSeen As Long
+    smallestSeen = smallest
+    Call PairedNotesRows(sld, rowBadge, rowText, rowKeys)
+    For Each rowKey In rowKeys.Keys
+        label = NotesRowLabel(rowKey, rowBadge)
+        n = BadgeTextNumber(label)
+        If n >= 0 And n < smallestSeen Then
+            If LabelStyle(label) = styleName Then smallestSeen = n
+        End If
+    Next rowKey
+
+    Dim nextNumber As Long
+    nextNumber = BadgeSequenceStart(sld, styleName, smallest, smallestSeen, continuedNote)
+    If nextNumber < 0 Then
+        MapBadgeSequence = False
+        Exit Function
+    End If
+
+    ' In order of the old numbers.
+    Dim position As Variant
+    For Each position In SortedNumbers(used)
+        For Each shp In badges
+            If BadgeNumber(shp) = position And LabelStyle(ShapeLabel(shp)) = styleName Then
+                labelMap(LabelKey(ShapeLabel(shp))) = BadgeLabelIn(nextNumber, styleName)
+                If ShapeLabel(shp) <> BadgeLabelIn(nextNumber, styleName) Then changes = changes + 1
+            End If
+        Next shp
+        nextNumber = nextNumber + 1
+    Next position
+End Function
+
+Private Function SortedNumbers(ByVal used As Object) As Variant
+    Dim numbers As Variant
+    numbers = used.Keys
+    Dim i As Long
+    Dim j As Long
+    Dim cur As Long
+    For i = 1 To UBound(numbers)
+        cur = numbers(i)
+        j = i - 1
+        Do While j >= 0
+            If numbers(j) <= cur Then Exit Do
+            numbers(j + 1) = numbers(j)
+            j = j - 1
+        Loop
+        numbers(j + 1) = cur
+    Next i
+    SortedNumbers = numbers
+End Function
+
+' First number of a slide's sequence; -1 when the user canceled.
+' 1 (or 0) when the slide has it, on a badge or a notes box row (smallestSeen),
+' or no earlier slide has badges of this style. Otherwise the numbers may go on
+' from the nearest earlier slide with badges: they do when they start right after
+' that slide's highest number; in any other case (badges added there since, or
+' the first ones deleted here) only the user knows.
+Private Function BadgeSequenceStart(ByVal sld As Slide, ByVal styleName As String, ByVal smallest As Long, _
+                                    ByVal smallestSeen As Long, ByRef continuedNote As String) As Long
+    BadgeSequenceStart = 1
+    If smallest = 0 Then BadgeSequenceStart = 0
+    If smallestSeen <= 1 Then Exit Function
+
+    Dim i As Long
+    Dim earlier As Long
+    Dim earlierSlide As Long
+    For i = sld.SlideIndex - 1 To 1 Step -1
+        earlier = HighestInStyle(AllSlideBadges(sld.Parent.Slides(i)), styleName)
+        If earlier > 0 Then
+            earlierSlide = i
+            Exit For
+        End If
+    Next i
+    If earlierSlide = 0 Then Exit Function
+
+    If smallestSeen <> earlier + 1 Then
+        Select Case PL_MsgBox("The badges on this slide start at " & BadgeLabelIn(smallest, styleName) & _
+                              ", and slide " & earlierSlide & " goes up to " & BadgeLabelIn(earlier, styleName) & "." & _
+                              vbCrLf & vbCrLf & "Continue from slide " & earlierSlide & " (start at " & _
+                              BadgeLabelIn(earlier + 1, styleName) & ")?" & vbCrLf & _
+                              "(No: start at " & BadgeLabelIn(1, styleName) & ". Cancel: change nothing.)", _
+                              vbYesNoCancel + vbQuestion, "Renumber Badges")
+            Case vbYes
+                BadgeSequenceStart = earlier + 1
+            Case vbNo
+                BadgeSequenceStart = 1
+            Case Else
+                BadgeSequenceStart = -1
+        End Select
+        Exit Function
+    End If
+    BadgeSequenceStart = earlier + 1
+    continuedNote = "They continue from slide " & earlierSlide & ", which goes up to " & BadgeLabelIn(earlier, styleName) & ". " & _
+                    "To start at " & BadgeLabelIn(1, styleName) & " here, type " & BadgeLabelIn(1, styleName) & _
+                    " in the first badge and renumber again."
+End Function
+
+' Notes box rows whose badge is not on the slide: emptyRows and textRows hold
+' the row's shapes as a Collection each, rowList names the ones with text. Rows
+' whose badge text is not a position (typed by someone) are left alone, and so
+' is a row kept before (cNOTES_KEPT_LABEL) as long as it has text. changes also
+' counts rows that have their badge but write its number another way ("03").
+Private Sub FindRowsWithoutBadge(ByVal sld As Slide, ByVal labelMap As Object, ByRef emptyRows As Collection, _
+                                 ByRef textRows As Collection, ByRef rowList As String, ByRef changes As Long)
+    Set emptyRows = New Collection
+    Set textRows = New Collection
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim rowKeys As Object
+    Call PairedNotesRows(sld, rowBadge, rowText, rowKeys)
+
+    Dim rowKey As Variant
+    Dim label As String
+    Dim description As String
+    Dim rowParts As Collection
+    For Each rowKey In rowKeys.Keys
+        label = NotesRowLabel(rowKey, rowBadge)
+        If labelMap.Exists(LabelKey(label)) Then
+            If labelMap(LabelKey(label)) <> label Then changes = changes + 1
+        End If
+        If Not labelMap.Exists(LabelKey(label)) And (BadgeTextNumber(label) >= 0 Or label = cNOTES_KEPT_LABEL) Then
+            description = ""
+            Set rowParts = New Collection
+            If rowBadge.Exists(rowKey) Then rowParts.Add rowBadge(rowKey)
+            If rowText.Exists(rowKey) Then
+                rowParts.Add rowText(rowKey)
+                description = rowText(rowKey).TextFrame.TextRange.Text
+                description = Trim$(Replace(Replace(Replace(description, vbCr, " "), vbVerticalTab, " "), vbTab, " "))
+            End If
+            If description = "" Then
+                emptyRows.Add rowParts
+            ElseIf label <> cNOTES_KEPT_LABEL Then
+                textRows.Add rowParts
+                If Len(description) > 40 Then description = Left$(description, 40) & "..."
+                rowList = rowList & vbCrLf & "  " & label & ": " & description
+            End If
+        End If
+    Next rowKey
+End Sub
+
+' The notes box rows of a slide as Add Notes Box pairs them (PairNotesParts);
+' rowKeys holds the key of every row, whichever part it still has.
+Private Sub PairedNotesRows(ByVal sld As Slide, ByRef rowBadge As Object, ByRef rowText As Object, ByRef rowKeys As Object)
+    Set rowBadge = CreateObject("Scripting.Dictionary")
+    Set rowText = CreateObject("Scripting.Dictionary")
+    Set rowKeys = CreateObject("Scripting.Dictionary")
+    Dim usedIds As Object
+    Set usedIds = CreateObject("Scripting.Dictionary")
+    Dim newIds() As String
+    Call PairNotesParts(CollectNotesParts(sld), rowBadge, rowText, usedIds, newIds)
+    Dim rowKey As Variant
+    For Each rowKey In rowBadge.Keys
+        rowKeys(rowKey) = True
+    Next rowKey
+    For Each rowKey In rowText.Keys
+        rowKeys(rowKey) = True
+    Next rowKey
+End Sub
+
+Private Function NotesRowLabel(ByVal rowKey As Variant, ByVal rowBadge As Object) As String
+    If rowBadge.Exists(rowKey) Then
+        NotesRowLabel = ShapeLabel(rowBadge(rowKey))
+    Else
+        NotesRowLabel = NotesRowIdLabel(CStr(rowKey))
+    End If
+End Function
+
+' The only place that deletes notes box parts: rows without a badge, empty or
+' confirmed by the user (RenumberBadges).
+Private Sub DeleteNotesRows(ByVal rows As Collection)
+    Dim rowParts As Collection
+    Dim shp As Shape
+    For Each rowParts In rows
+        For Each shp In rowParts
+            shp.Delete
+        Next shp
+    Next rowParts
+End Sub
+
+Private Sub MarkRowsKept(ByVal rows As Collection)
+    Dim rowParts As Collection
+    Dim shp As Shape
+    For Each rowParts In rows
+        For Each shp In rowParts
+            ' ApplyBadgeLabels gives rows with one label ids of their own.
+            shp.Tags.Add cNOTES_ROW_TAG, cNOTES_KEPT_LABEL & "_" & shp.Id
+            If NotesRole(shp) = "badge" Then Call SetBadgeLabel(shp, cNOTES_KEPT_LABEL)
+        Next shp
+        ' Both parts of a row share one id.
+        If rowParts.Count = 2 Then rowParts(2).Tags.Add cNOTES_ROW_TAG, rowParts(1).Tags(cNOTES_ROW_TAG)
+    Next rowParts
+End Sub
+
+' Writes the new labels (labelMap: old -> new) on the slide's badges and on the
+' notes box rows, all worked out from the old labels first, so 3 -> 2 and
+' 4 -> 3 cannot run into each other. Row ids follow the new labels.
+Private Sub ApplyBadgeLabels(ByVal sld As Slide, ByVal badges As Collection, ByVal labelMap As Object)
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim rowKeys As Object
+    Call PairedNotesRows(sld, rowBadge, rowText, rowKeys)
+
+    Dim shp As Shape
+    For Each shp In badges
+        If labelMap.Exists(LabelKey(ShapeLabel(shp))) Then Call SetBadgeLabel(shp, labelMap(LabelKey(ShapeLabel(shp))))
+    Next shp
+
+    Dim usedIds As Object
+    Set usedIds = CreateObject("Scripting.Dictionary")
+    Dim rowKey As Variant
+    Dim label As String
+    Dim rowId As String
+    For Each rowKey In rowKeys.Keys
+        label = NotesRowLabel(rowKey, rowBadge)
+        If labelMap.Exists(LabelKey(label)) Then label = labelMap(LabelKey(label))
+        If label = "" Then
+            rowId = FreeRowId(NotesRowIdLabel(CStr(rowKey)), usedIds)
+        Else
+            rowId = FreeRowId(NotesRowIdLabel(label), usedIds)
+        End If
+        If rowBadge.Exists(rowKey) Then
+            Call SetBadgeLabel(rowBadge(rowKey), label)
+            Call SetNotesRowId(rowBadge(rowKey), rowId)
+        End If
+        If rowText.Exists(rowKey) Then
+            Call SetNotesRowId(rowText(rowKey), rowId)
+            If Left$(rowText(rowKey).Name, 13) = "PL_NotesText_" Then rowText(rowKey).Name = "PL_NotesText_" & label
+        End If
+    Next rowKey
+End Sub
+
+Private Sub SetNotesRowId(ByVal shp As Shape, ByVal rowId As String)
+    If shp.Tags(cNOTES_ROW_TAG) <> rowId Then shp.Tags.Add cNOTES_ROW_TAG, rowId
+End Sub
+
+' New text on a badge or a badge copy. The type size follows the number of
+' characters (9 -> 10) unless someone chose a size of their own.
+Private Sub SetBadgeLabel(ByVal shp As Shape, ByVal newLabel As String)
+    Dim oldLabel As String
+    oldLabel = ShapeLabel(shp)
+    If StrComp(oldLabel, newLabel, vbBinaryCompare) = 0 Then Exit Sub
+    Dim ownSize As Boolean
+    With shp.TextFrame.TextRange
+        ownSize = (Abs(.Font.Size - shp.Height * BadgeFontScale(Len(oldLabel))) > 0.1)
+        .Text = newLabel
+        If Not ownSize Then .Font.Size = shp.Height * BadgeFontScale(Len(newLabel))
+    End With
+    If oldLabel <> "" And Right$(shp.Name, Len(oldLabel) + 1) = "_" & oldLabel Then
+        shp.Name = Left$(shp.Name, Len(shp.Name) - Len(oldLabel)) & newLabel
+    End If
+End Sub
+
+' Add Badge with a badge selected, when number is already on the slide: that
+' badge and the ones right after it (up to the first gap) move up by one, with
+' their notes box rows. When only a row has the number (its badge was deleted),
+' nothing moves: the new badge takes that row's place on the slide again.
+Private Sub MakeRoomForBadge(ByVal sld As Slide, ByVal number As Long)
+    Dim badges As Collection
+    Set badges = AllSlideBadges(sld)
+    Dim taken As Object
+    Set taken = CreateObject("Scripting.Dictionary")
+    Dim shp As Shape
+    For Each shp In badges
+        taken(LabelKey(ShapeLabel(shp))) = True
+    Next shp
+
+    ' A row whose badge is gone holds its number too: it moves along instead of
+    ' ending up beside another row with the same number.
+    Dim rowBadge As Object
+    Dim rowText As Object
+    Dim rowKeys As Object
+    Dim rowKey As Variant
+    Call PairedNotesRows(sld, rowBadge, rowText, rowKeys)
+    For Each rowKey In rowKeys.Keys
+        taken(LabelKey(NotesRowLabel(rowKey, rowBadge))) = True
+    Next rowKey
+
+    Dim labelMap As Object
+    Set labelMap = CreateObject("Scripting.Dictionary")
+    Dim n As Long
+    n = number
+    Do While taken.Exists(BadgeLabel(n))
+        labelMap(BadgeLabel(n)) = BadgeLabel(n + 1)
+        n = n + 1
+    Loop
+    Call ApplyBadgeLabels(sld, badges, labelMap)
+End Sub
 
 ' =====================================================================
 ' Notes box (Manual > Add Notes Box)
@@ -743,7 +1316,10 @@ Private Function LabelSortsAfter(ByVal a As String, ByVal b As String) As Boolea
     Dim nb As Long
     na = BadgeTextNumber(a)
     nb = BadgeTextNumber(b)
-    If na <> nb Then
+    ' Rows kept without a badge (Renumber Badges) stay at the bottom.
+    If (a = cNOTES_KEPT_LABEL) <> (b = cNOTES_KEPT_LABEL) Then
+        LabelSortsAfter = (a = cNOTES_KEPT_LABEL)
+    ElseIf na <> nb Then
         LabelSortsAfter = (na > nb)
     Else
         LabelSortsAfter = (StrComp(a, b, vbBinaryCompare) > 0)
@@ -885,10 +1461,10 @@ Private Function NotesBoxIsWhole(ByVal sld As Slide, ByVal grp As Shape, ByVal f
         present(Trim$(rowBadge(rowKey).TextFrame.TextRange.Text)) = True
     Next rowKey
     ' A text box without its badge copy needs a copy only when there is one to
-    ' make it from (BuildNotesBox: the slide badge, or another row's copy).
+    ' make it from (BuildNotesBox: any badge on the slide, or another row's copy).
     For Each rowKey In rowText.Keys
         If Not rowBadge.Exists(rowKey) Then
-            If rowBadge.Count > 0 Or LabelIndex(NotesRowIdLabel(CStr(rowKey)), labels, n) >= 0 Then Exit Function
+            If rowBadge.Count > 0 Or n > 0 Then Exit Function
         End If
     Next rowKey
     If addMissing Then
@@ -1202,7 +1778,7 @@ Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, 
         End If
     Next rowKey
     ' First the rows whose badge is on the slide, then the rest from any copy in
-    ' the box (which the first pass may have just made), so every row that can
+    ' the box (which the first pass may have just made) or badge on the slide, so every row that can
     ' get its copy gets it in this run and a later run has nothing to repair.
     Dim copyPass As Long
     For copyPass = 1 To 2
@@ -1216,6 +1792,8 @@ Private Function BuildNotesBox(ByVal sld As Slide, ByVal addMissing As Boolean, 
                 ElseIf copyPass = 2 And rowBadge.Count > 0 Then
                     rowBadgeList = rowBadge.Items
                     Set srcBadge = rowBadgeList(0)
+                ElseIf copyPass = 2 And n > 0 Then
+                    Set srcBadge = badges(0)
                 End If
                 If Not srcBadge Is Nothing Then
                     rowBadge.Add rowKey, CreateNotesBadge(sld, srcBadge, rowLabel, CStr(rowKey))
@@ -1892,7 +2470,7 @@ Public Sub AddSlideTitleLine()
 
     If bCanceled Then
         PL_ReportResult "Canceled", False
-        PL_MsgBox "Add Title & Divider was canceled by the user." & vbCrLf & _
+        PL_MsgBox "Add Title was canceled by the user." & vbCrLf & _
                   processedCount & " slide(s) were processed.", vbInformation, "Canceled"
     Else
         PL_ReportResult "Title: " & CStr(sldRange.Count) & " slides"

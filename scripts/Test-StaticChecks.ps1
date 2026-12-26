@@ -184,12 +184,19 @@ Assert-Check ($duplicateIcons.Count -eq 0) "Ribbon XML reuses imageMso value(s):
 # Every interactive control needs a keytip that is well-formed and unambiguous in
 # its scope (the enclosing menu, or the tab). A keytip that is a prefix of a
 # sibling's keytip can never be typed.
-$keytipControlNames = @('button', 'toggleButton', 'menu', 'dynamicMenu', 'editBox', 'comboBox', 'dropDown', 'splitButton', 'gallery', 'checkBox')
+$keytipControlNames = @('control', 'button', 'toggleButton', 'menu', 'dynamicMenu', 'editBox', 'comboBox', 'dropDown', 'splitButton', 'gallery', 'checkBox')
 $keytipScopes = @{}
 foreach ($node in $ribbonXml.SelectNodes('//*')) {
     if ($keytipControlNames -notcontains $node.LocalName) { continue }
     $controlId = if ($node.Attributes['id']) { $node.Attributes['id'].Value } else { $node.LocalName }
     $keytipAttribute = $node.Attributes['keytip']
+    # Office shows a key tip only for the arrow of a split button (its menu); one
+    # on the split button or on its main button is ignored, so the menu has to
+    # start with the action of the main button.
+    if ($node.LocalName -eq 'splitButton' -or $node.ParentNode.LocalName -eq 'splitButton' -and $node.LocalName -ne 'menu') {
+        Assert-Check (-not $keytipAttribute) "Ribbon control '$controlId' has a keytip that Office ignores; put it on the menu of the split button."
+        continue
+    }
     if (-not $keytipAttribute) {
         Assert-Check $false "Ribbon control '$controlId' has no keytip."
         continue
@@ -213,6 +220,13 @@ foreach ($scopeKey in $keytipScopes.Keys) {
     }
 }
 
+# Names that Office knows but draws as an empty space (seen on the real ribbon,
+# 2026-12-26); Test-Icons.ps1 cannot tell them from real icons.
+$blankIcons = @('FontSize', 'NumberFormatsDialog', 'FontSizeGallery', 'FontsGallery', 'FontsMenu', 'CharacterFormatting', 'FormatFontDialog')
+foreach ($node in $ribbonXml.SelectNodes('//*[@imageMso]')) {
+    Assert-Check ($blankIcons -notcontains $node.GetAttribute('imageMso')) "Ribbon control '$($node.GetAttribute('id'))' uses '$($node.GetAttribute('imageMso'))', which Office draws blank."
+}
+
 # The collapsed Send via Notes menu and the buttons it generates must share an icon.
 $notesMenuNode = $ribbonXml.SelectSingleNode("//*[local-name()='dynamicMenu'][@id='mnuSendViaNotes']")
 if ($notesMenuNode) {
@@ -231,11 +245,11 @@ Assert-Check ($imageExportSource -match 'RegisterClipboardFormatW\(StrPtr\("PNG"
 Assert-Check ($imageExportSource -match 'If clipboardOpen Then CloseClipboard') 'The clipboard must be closed on every exit path.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='button'][@id='btnCopySlidePng'][@onAction='OnAction_CopySlidePng']")) 'Copy Slide as PNG ribbon button is missing.'
 $copySlideHandler = Get-ProcedureCode -Source (Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod_RibbonState.bas') -Raw -Encoding utf8) -Name 'OnAction_CopySlidePng'
-# Copy Slide, Send to me and Export Images share the Home tab Slide Width
+# Copy Slide, Send to me and Export Images share the Send group's Slide Width
 # (g_lWidth); there is no separate clipboard width setting.
 Assert-Check (($null -ne $copySlideHandler) -and
               ($copySlideHandler -match '(?im)^\s*(?:Call\s+)?CopyCurrentSlideAsPng\s*(?:\(\s*(?:g_lWidth)?\s*\))?\s*$')) 'Copy Slide must call CopyCurrentSlideAsPng with no width or with g_lWidth.'
-Assert-Check ((Get-ProcedureCode -Source $imageExportSource -Name 'CopyCurrentSlideAsPng') -match '(?m)^\s*clipWidth\s*=\s*g_lWidth\s*$') 'CopyCurrentSlideAsPng must default to the Home tab Slide Width (g_lWidth).'
+Assert-Check ((Get-ProcedureCode -Source $imageExportSource -Name 'CopyCurrentSlideAsPng') -match '(?m)^\s*clipWidth\s*=\s*g_lWidth\s*$') 'CopyCurrentSlideAsPng must default to the Send group Slide Width (g_lWidth).'
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='txtClipboardExportWidth']")) 'The removed Clipboard Width box is back in the ribbon.'
 # Office treats a single & in a label as a mnemonic ("Add Title & Divider" showed
 # as "Add Title _Divider"); a literal ampersand must be written &&.
@@ -245,8 +259,8 @@ foreach ($node in $ribbonXml.SelectNodes('//*[@label]')) {
 }
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='txtAdditionalRecipients']")) 'The removed Additional To box is back in the ribbon.'
 Assert-Check ($allVbaSource -notmatch '(?i)AdditionalRecipients') 'Additional To was removed; no VBA may read or write AdditionalRecipients.'
-Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='txtTitleFontSize']")) 'Title Size moved to Home > Template Tools; the Developer tab box must stay removed.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuTitleSize']")) 'Home > Template Tools must contain the Title Size menu.'
+Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='txtTitleFontSize']")) 'Title Size moved to PL Tools > Add Title; the Developer tab box must stay removed.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuTitleSize']")) 'PL Tools > Add Title must contain the Title Size menu.'
 
 $templateSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod04_Template.bas') -Raw -Encoding utf8
 $settingsSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod05_Settings.bas') -Raw -Encoding utf8
@@ -546,7 +560,7 @@ foreach ($match in [regex]::Matches($allVbaSource, '(?m)PL_(?:ReportResult|Updat
     $literal = $match.Groups[1].Value -replace '^PL Tools: ', ''
     Assert-Check ($literal.Length -le 17) "Status literal '$literal' is too long for the 25-character ribbon label."
 }
-foreach ($handler in @('OnAction_SendSlides', 'OnAction_SendViaNotes', 'OnAction_ApplyFont', 'OnAction_ApplyFontCurrentSlide', 'OnAction_ApplyFontMasters', 'OnAction_RedSelectedMinus', 'OnAction_RedSelectedUp', 'OnAction_ImgSave', 'OnAction_CopySlidePng', 'OnAction_CheckForUpdates', 'OnAction_Template')) {
+foreach ($handler in @('OnAction_SendSlides', 'OnAction_SendViaNotes', 'OnAction_ApplyFont', 'OnAction_ApplyFontCurrentSlide', 'OnAction_ApplyFontMasters', 'OnAction_RedSelectedMinus', 'OnAction_RedSelectedUp', 'OnAction_TableLines', 'OnAction_ImgSave', 'OnAction_CopySlidePng', 'OnAction_CheckForUpdates', 'OnAction_Adjust', 'OnAction_AddNumberBadge', 'OnAction_RenumberBadges', 'OnAction_Template')) {
     Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name $handler) -match 'Call BeginCommand') "$handler must clear the previous result with BeginCommand."
 }
 Assert-Check ($notesSource -match 'keytip=""" & CStr\(slideIndex\)') 'Generated Send via Notes buttons must carry keytips.'
@@ -657,7 +671,7 @@ $manualCheckCode = Get-ProcedureCode -Source $updateSource -Name 'Update_CheckFo
 $recordPos = $manualCheckCode.IndexOf('Call Update_RecordCheckResult(latestVersion)')
 $tagErrorPos = $manualCheckCode.IndexOf('vbObjectError + 811')
 Assert-Check ($recordPos -ge 0 -and $tagErrorPos -gt $recordPos) 'Check for Updates must record the result before rejecting an unusable tag.'
-# A 404 (no published release) must stop the Home-tab button naming a version
+# A 404 (no published release) must stop the update button naming a version
 # that a click would then report as missing; 403/429 must keep it.
 Assert-Check ($manualCheckCode -match '(?m)^\s*Case 404\s*\r?\n\s*Call Update_RecordCheckResult\(""\)\s*\r?\n') 'Check for Updates must record "" on a 404 before reporting it.'
 $pollCode = Get-ProcedureCode -Source $updateSource -Name 'Update_PollBackgroundCheck'
@@ -783,20 +797,23 @@ foreach ($routine in @('Update_StartBackgroundCheck', 'Update_PollBackgroundChec
     Assert-Check ($null -ne $body -and $body -notmatch 'Update_DownloadAndVerify|PL_MsgBox') "$routine must stay silent and must never download."
 }
 Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name 'EnsureInitialized') -match 'Update_PollBackgroundCheck') 'EnsureInitialized must poll the background update check.'
-$homeUpdateNode = $ribbonXml.SelectSingleNode("//*[local-name()='tab'][@idMso='TabHome']//*[local-name()='button'][@id='btnHomeCheckForUpdates']")
-Assert-Check ($null -ne $homeUpdateNode) 'The Home tab must have the btnHomeCheckForUpdates button.'
-if ($homeUpdateNode) {
-    Assert-Check ($homeUpdateNode.GetAttribute('onAction') -eq 'OnAction_CheckForUpdates') 'The Home-tab update button must run the full update check.'
-    Assert-Check ($homeUpdateNode.GetAttribute('getLabel') -eq 'GetLabel_HomeUpdate') 'The Home-tab update button must use GetLabel_HomeUpdate.'
-    Assert-Check (-not $homeUpdateNode.HasAttribute('getVisible') -and -not $homeUpdateNode.HasAttribute('visible')) 'The Home-tab update button must always be visible.'
+# The update button is on the PL Tools tab all the time, and on the Home tab only
+# while a newer version is known (its group's getVisible).
+foreach ($place in @(@("//*[local-name()='tab'][@id='tabPLTools']//*[@id='btnTabCheckForUpdates']", 'PL Tools-tab'), @("//*[local-name()='tab'][@idMso='TabHome']/*[@id='grpHomeUpdate']/*[@id='btnHomeCheckForUpdates']", 'Home-tab'))) {
+    $updateNode = $ribbonXml.SelectSingleNode($place[0])
+    Assert-Check ($null -ne $updateNode) "The $($place[1]) update button is missing."
+    if (-not $updateNode) { continue }
+    Assert-Check ($updateNode.GetAttribute('onAction') -eq 'OnAction_CheckForUpdates') "The $($place[1]) update button must run the full update check."
+    Assert-Check ($updateNode.GetAttribute('getLabel') -eq 'GetLabel_HomeUpdate') "The $($place[1]) update button must use GetLabel_HomeUpdate."
+    Assert-Check ($updateNode.GetAttribute('getImage') -eq 'GetImage_HomeUpdate' -and -not $updateNode.HasAttribute('imageMso') -and -not $updateNode.HasAttribute('image')) "The $($place[1]) update button's icon must come from GetImage_HomeUpdate alone."
+    Assert-Check (-not $updateNode.HasAttribute('getVisible') -and -not $updateNode.HasAttribute('visible')) "The $($place[1]) update button must not hide itself."
 }
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='grpHomeUpdate'][@getVisible='GetVisible_HomeUpdate']") -and $null -eq $ribbonXml.SelectSingleNode("//*[@id='grpUpdate' or @id='tabPLTools'][@getVisible or @visible]")) 'Only the Home-tab group may hide (GetVisible_HomeUpdate); the PL Tools tab and its Update group always show.'
+Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'GetVisible_HomeUpdate') -match 'returnedVal = Update_IsNewerVersionKnown\(\)') 'The Home-tab group must show exactly while a newer version is known.'
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='btnUpdateAvailable']") -and $ribbonStateSource -notmatch 'btnUpdateAvailable|GetVisible_UpdateBadge|GetLabel_UpdateBadge') 'The old hide-until-newer update badge is still referenced.'
 $homeLabelBody = Get-ProcedureCode -Source $ribbonStateSource -Name 'RibbonState_HomeUpdateLabel'
 Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'GetLabel_HomeUpdate') -match 'returnedVal = RibbonState_HomeUpdateLabel\(\)') 'GetLabel_HomeUpdate must return RibbonState_HomeUpdateLabel.'
 Assert-Check ($null -ne $homeLabelBody -and $homeLabelBody -match 'If Update_IsNewerVersionKnown\(\) Then\s+RibbonState_HomeUpdateLabel = "New v" & Update_GetKnownLatestVersion\(\)\s+Else\s+RibbonState_HomeUpdateLabel = "Check Updates"') 'The Home-tab update button must read New vX.Y.Z only while a newer version is known, else Check Updates.'
-if ($homeUpdateNode) {
-    Assert-Check ($homeUpdateNode.GetAttribute('getImage') -eq 'GetImage_HomeUpdate' -and -not $homeUpdateNode.HasAttribute('imageMso') -and -not $homeUpdateNode.HasAttribute('image')) 'The Home-tab update button icon must come from GetImage_HomeUpdate only.'
-}
 Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'GetImage_HomeUpdate') -match 'returnedVal = RibbonState_HomeUpdateImage\(\)') 'GetImage_HomeUpdate must return RibbonState_HomeUpdateImage.'
 Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'RibbonState_HomeUpdateImage') -match 'If Update_IsNewerVersionKnown\(\) Then\s+RibbonState_HomeUpdateImage = "HighImportance"\s+Else\s+RibbonState_HomeUpdateImage = "Info"') 'The Home-tab update button must show the red HighImportance icon only while a newer version is known, else Info.'
 # The background answer must reach the button without a PL Tools ribbon click.
@@ -825,7 +842,9 @@ if (Test-Path -LiteralPath $appEventsPath) {
 $onLoadCode = Get-ProcedureCode -Source $ribbonStateSource -Name 'Ribbon_onLoad'
 Assert-Check ($onLoadCode -match 'Call Update_StartBackgroundCheck\s+Call RibbonState_HookAppEvents') 'Ribbon_onLoad must hook the PowerPoint events right after starting the background check.'
 Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'RibbonState_HookAppEvents') -match 'Set m_appEvents = New Cls_AppEvents\s+Set m_appEvents\.App = Application') 'RibbonState_HookAppEvents must attach Cls_AppEvents to the PowerPoint application.'
-Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name 'RibbonState_InvalidateUpdateBadge') -match 'InvalidateControl "btnHomeCheckForUpdates"') 'A finished update check must refresh the Home-tab update button.'
+foreach ($updateControl in 'grpHomeUpdate', 'btnHomeCheckForUpdates', 'btnTabCheckForUpdates') {
+    Assert-Check ((Get-ProcedureBody -Source $ribbonStateSource -Name 'RibbonState_InvalidateUpdateBadge') -match ('InvalidateControl "' + $updateControl + '"')) "A finished update check must refresh $updateControl."
+}
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='toggleButton'][@id='tglAutoUpdateCheck']")) 'Users must be able to turn the daily update check off.'
 
 # Settings live in PL_Suite only. The old PLToolsPPTAddin\Settings location is
@@ -860,8 +879,8 @@ foreach ($file in $vbaFiles) {
 }
 # Each PL_Suite value a getter reads must have a migration entry for the same
 # key and section. Exceptions: the company-only SecurityStampDefault (an
-# installer writes it; the old location never had it) and StampColor (new in
-# 1.5.2, so no old value exists).
+# installer writes it; the old location never had had it) and values newer than the old location
+# (StampColor 1.5.2, badge 1.6.0, table lines 1.7.0).
 $migrationCode = Remove-VbaComments ([regex]::Match($settingsSource, '(?ims)^Public\s+Function\s+Settings_MigrateLegacyRegistryFrom\b.*?^End\s+Function\b').Value)
 $mapPairs = @{}
 foreach ($m in [regex]::Matches($migrationCode, 'Array\((cKEY_\w+),\s*(cSEC_\w+),\s*(cKEY_\w+),')) {
@@ -875,7 +894,8 @@ foreach ($m in [regex]::Matches($settingsWithoutMigration, '(?i)GetSetting\s*\(\
     $pair = "$($m.Groups[1].Value)|$($m.Groups[2].Value)"
     if ($pair -notin @('cSEC_APP_PPT|cKEY_SECURITY_STAMP_DEFAULT', 'cSEC_APP_PPT|cKEY_STAMP_COLOR',
                        'cSEC_APP_PPT|cKEY_BADGE_FILL_COLOR', 'cSEC_APP_PPT|cKEY_BADGE_SIZE',
-                       'cSEC_APP_PPT|cKEY_BADGE_STYLE')) {
+                       'cSEC_APP_PPT|cKEY_BADGE_STYLE', 'cSEC_APP_PPT|cKEY_TABLE_LINE_COLOR',
+                       'cSEC_APP_PPT|cKEY_TABLE_LINE_WEIGHT')) {
         Assert-Check ($mapPairs.ContainsKey($pair)) "Getter value $pair has no migration entry, so an old value for it would be lost."
     }
 }
@@ -1043,24 +1063,26 @@ outF.Close
     }
 }
 
-# Title Color and Highlight Color live in Home-tab menus; the Developer tab
+# Title Color and Highlight Color live in PL Tools-tab menus; the Developer tab
 # hex boxes are gone. Every preset is invalidated after a change, so the check
 # marks never go stale, and its id carries a valid #RRGGBB.
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='txtDividerColor']")) 'The removed Line Color box is back on the Developer tab.'
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='txtRedHighlightColor']")) 'The removed Red Color box is back on the Developer tab.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuTitleColor']")) 'Home > Template Tools must contain the Title Color menu.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuApplyFont']/*[local-name()='menu'][@id='mnuHighlightColor']")) 'Home > Apply Font must contain the Highlight Color menu.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuTitleColor']")) 'PL Tools > Add Title must contain the Title Color menu.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTableSettings']/*[local-name()='menu'][@id='mnuHighlightColor']")) 'PL Tools > Table Settings must contain the Highlight Color menu.'
 $ribbonStateSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod_RibbonState.bas') -Raw -Encoding utf8
 $colorInvalidate = Get-ProcedureCode -Source $ribbonStateSource -Name 'InvalidateColorControls'
-foreach ($node in $ribbonXml.SelectNodes("//*[starts-with(@id,'tglTitleColor_') or starts-with(@id,'tglHighlightColor_') or starts-with(@id,'tglStampColor_') or starts-with(@id,'tglBadgeFill_')]")) {
+foreach ($node in $ribbonXml.SelectNodes("//*[starts-with(@id,'tglTitleColor_') or starts-with(@id,'tglHighlightColor_') or starts-with(@id,'tglStampColor_') or starts-with(@id,'tglBadgeFill_') or starts-with(@id,'tglTableColor_')]")) {
     $id = $node.GetAttribute('id')
     Assert-Check ($id -match '_[0-9A-F]{6}$') "Color preset $id must end in an upper-case RRGGBB code."
 }
-# Each Home-tab settings menu: its presets and label are refreshed after a change.
+# Each PL Tools-tab settings menu: its presets and label are refreshed after a change.
 $presetMenus = @(
     @{ Menu = 'mnuTitleColor'; Prefix = 'tglTitleColor_'; Proc = 'InvalidateColorControls' },
     @{ Menu = 'mnuHighlightColor'; Prefix = 'tglHighlightColor_'; Proc = 'InvalidateColorControls' },
     @{ Menu = 'mnuStampColor'; Prefix = 'tglStampColor_'; Proc = 'InvalidateColorControls' },
+    @{ Menu = 'mnuTableColor'; Prefix = 'tglTableColor_'; Proc = 'InvalidateTableControls' },
+    @{ Menu = 'mnuTableWeight'; Prefix = 'tglTableWeight'; Proc = 'InvalidateTableControls' },
     @{ Menu = 'mnuBadgeFill'; Prefix = 'tglBadgeFill_'; Proc = 'InvalidateBadgeControls' },
     @{ Menu = 'mnuBadgeSize'; Prefix = 'tglBadgeSize'; Proc = 'InvalidateBadgeControls' },
     @{ Menu = 'mnuBadgeStyle'; Prefix = 'tglBadgeStyle_'; Proc = 'InvalidateBadgeControls' },
@@ -1079,13 +1101,13 @@ foreach ($pm in $presetMenus) {
         Assert-Check ($procCode -match ('"' + [regex]::Escape($id) + '"')) "$($pm.Proc) does not refresh $id."
     }
 }
-# Divider position/weight and page number format moved to the Home tab; the
+# Divider position/weight and page number format moved to the ribbon menus; the
 # Developer tab template group (and Image Export Path) is gone.
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[@id='grpPLToolsTemplateSettings']")) 'The removed Developer tab template settings group is back.'
 Assert-Check ($allVbaSource -notmatch '(?i)ExportImagePath|TemplateSettings') 'Image Export Path and the Developer tab template callbacks were removed; nothing may refer to them.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuDividerTop']")) 'Home > Template Tools must contain the Divider Position menu.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuDividerWeight']")) 'Home > Template Tools must contain the Divider Weight menu.'
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuPageNumbers']/*[local-name()='menu'][@id='mnuPageNumberFormat']")) 'Home > Page Numbers must contain the page number Format menu.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuDividerTop']")) 'PL Tools > Add Title must contain the Divider Position menu.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuTemplate']/*[local-name()='menu'][@id='mnuTitleSettings']/*[local-name()='menu'][@id='mnuDividerWeight']")) 'PL Tools > Add Title must contain the Divider Weight menu.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuPageNumbers']/*[local-name()='menu'][@id='mnuPageNumberFormat']")) 'PL Tools > Page Numbers must contain the page number Format menu.'
 Assert-Check ($null -eq $ribbonXml.SelectSingleNode("//*[starts-with(@label,'Red Selected')]")) 'The number highlight buttons are labeled Highlight: (the color is chosen), not Red Selected.'
 # Clear Content Below Divider removes layout text placeholders but keeps
 # slide number, date, footer and header placeholders.
@@ -1093,7 +1115,7 @@ $clearableCode = Get-ProcedureCode -Source (Get-Content -LiteralPath (Join-Path 
 foreach ($keptPh in 'ppPlaceholderSlideNumber', 'ppPlaceholderDate', 'ppPlaceholderFooter', 'ppPlaceholderHeader') {
     Assert-Check ($clearableCode -match $keptPh) "IsClearableShapeBelowY must keep $keptPh."
 }
-# Add Title & Divider refreshes an existing title without losing its text.
+# Add Title refreshes an existing title without losing its text.
 $addTitleCode = Get-ProcedureCode -Source (Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod04_Template.bas') -Raw -Encoding utf8) -Name 'AddSlideTitleLine'
 $keepPos = $addTitleCode.IndexOf('hadTitleBox = TryGetTitleText(sld, existingTitle)')
 $deletePos = $addTitleCode.IndexOf('DeleteShapeIfExists sld, cSHAPE_TITLE_TEXT')
@@ -1132,17 +1154,94 @@ WScript.Echo out
     }
 }
 
-# Manual menu (1.6.0): manual-making tools in one menu, in the Tools group's
-# second column above the update button. Add Badge keeps its local id (a
-# Quick Access Toolbar copy points at that id) and needs it for PowerPoint to
-# invoke its VBA callback.
-$toolsOrder = @($ribbonXml.SelectNodes("//*[local-name()='group'][@id='grpTools']/*") | ForEach-Object { $_.GetAttribute('id') })
-Assert-Check (($toolsOrder -join ',') -ceq 'mnuApplyFont,mnuTemplate,mnuPageNumbers,mnuManual,btnHomeCheckForUpdates') "Tools group order is $($toolsOrder -join ', ')."
-$manualMenu = $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuManual']")
-Assert-Check ($null -ne $manualMenu -and $manualMenu.GetAttribute('keytip') -ceq 'YD') 'Home > Tools must have the Manual menu with KeyTip YD.'
-$manualOrder = @($ribbonXml.SelectNodes("//*[local-name()='menu'][@id='mnuManual']/*") | ForEach-Object { $_.GetAttribute('id') })
-Assert-Check (($manualOrder -join ',') -ceq 'btnAddNumberBadge,btnAddNotesBox,btnAddHighlightBox,sepManualSettings,mnuBadgeSettings') "Manual menu order is $($manualOrder -join ', ')."
-Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuManual']/*[local-name()='button'][@id='btnAddNumberBadge'][not(@idQ)][@onAction='OnAction_AddNumberBadge']")) 'Manual must contain Add Badge with the local id btnAddNumberBadge and its VBA callback.'
+# PL Tools tab (1.7.0): everything that was on the Home tab, in six groups,
+# right after the Home tab. The Home tab keeps only the new-version button.
+$plTab = $ribbonXml.SelectSingleNode("//*[local-name()='tab'][@id='tabPLTools']")
+Assert-Check ($null -ne $plTab -and $plTab.GetAttribute('label') -ceq 'PL Tools' -and $plTab.GetAttribute('insertAfterMso') -ceq 'TabHome') 'The PL Tools tab must sit right after the Home tab.'
+$groupOrder = @($ribbonXml.SelectNodes("//*[local-name()='tab'][@id='tabPLTools']/*") | ForEach-Object { $_.GetAttribute('id') })
+Assert-Check (($groupOrder -join ',') -ceq 'grpAdjust,grpTable,grpManual,grpFormat,grpEmail,grpUpdate') "PL Tools groups are $($groupOrder -join ', ')."
+$groupItems = @{
+    grpTable  = 'btnTableLines,btnRedSelectedMinus,btnRedSelectedUp,mnuTableSettings'
+    grpManual = 'btnAddNumberBadge,btnRenumberBadges,btnAddNotesBox,btnAddHighlightBox,mnuBadgeSettings'
+    grpFormat = 'splApplyFont,splAddTitle,splPageNumbers'
+    grpEmail  = 'boxColEmailMain,boxColShareTools,sepEmailButtons,mnuSendViaNotes'
+    grpUpdate = 'btnTabCheckForUpdates'
+}
+foreach ($groupId in $groupItems.Keys) {
+    $items = @($ribbonXml.SelectNodes("//*[local-name()='group'][@id='$groupId']/*") | ForEach-Object { $_.GetAttribute('id') })
+    Assert-Check (($items -join ',') -ceq $groupItems[$groupId]) "$groupId holds $($items -join ', ')."
+}
+$homeItems = @($ribbonXml.SelectNodes("//*[local-name()='tab'][@idMso='TabHome']//*[@id]") | ForEach-Object { $_.GetAttribute('id') })
+Assert-Check (($homeItems -join ',') -ceq 'grpHomeUpdate,btnHomeCheckForUpdates') "The Home tab may hold only the new-version button, found $($homeItems -join ', ')."
+# Adjust: PowerPoint's own align and distribute commands, icon only, three rows.
+$alignRows = @($ribbonXml.SelectNodes("//*[local-name()='group'][@id='grpAdjust']/*[local-name()='box'][*[@idMso]]") | ForEach-Object { @($_.SelectNodes('*') | ForEach-Object { $_.GetAttribute('idMso') }) -join ',' })
+Assert-Check (($alignRows -join ';') -ceq 'ObjectsAlignLeftSmart,ObjectsAlignCenterHorizontalSmart,ObjectsAlignRightSmart;ObjectsAlignTopSmart,ObjectsAlignMiddleVerticalSmart,ObjectsAlignBottomSmart;AlignDistributeHorizontally,AlignDistributeVertically') "Adjust align rows are $($alignRows -join ' | ')."
+Assert-Check ($ribbonXml.SelectNodes("//*[@idMso][local-name()='control'][not(@showLabel='false')]").Count -eq 0) 'The align and distribute buttons show no label.'
+foreach ($pair in 'btnLinesCloser=ChangeLineSpacing(-1)', 'btnLinesWider=ChangeLineSpacing(1)') {
+    $buttonId, $call = $pair -split '=', 2
+    Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='grpAdjust']//*[@id='$buttonId'][@onAction='OnAction_Adjust']")) "Adjust must contain $buttonId with OnAction_Adjust."
+    Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name 'OnAction_Adjust') -match ('Case "' + $buttonId + '"\s+Call ' + [regex]::Escape($call))) "$buttonId must run $call."
+}
+# One click for the usual thing: main button, first menu item with the same
+# action, and the VBA routine that runs.
+foreach ($split in @(
+    @{ Id = 'splMergeText'; Main = 'btnMergeTextMain'; First = 'btnMergeText'; Handler = 'OnAction_Adjust'; Call = 'MergeTextBoxes\(False\)' },
+    @{ Id = 'splApplyFont'; Main = 'btnApplyFontMain'; First = 'btnApplyFontCurrentSlide'; Handler = 'OnAction_ApplyFontCurrentSlide'; Call = '' },
+    @{ Id = 'splAddTitle'; Main = 'btnAddTitleMain'; First = 'btnAddSlideTitle'; Handler = 'OnAction_Template'; Call = '\w+' },
+    @{ Id = 'splPageNumbers'; Main = 'btnPageNumbersMain'; First = 'btnPageNumbersWhole'; Handler = 'OnAction_Template'; Call = '\w+' })) {
+    $splitNode = $ribbonXml.SelectSingleNode("//*[local-name()='splitButton'][@id='$($split.Id)']")
+    Assert-Check ($null -ne $splitNode -and $null -ne $splitNode.SelectSingleNode("*[1][@id='$($split.Main)'][@onAction='$($split.Handler)']") -and
+        $null -ne $splitNode.SelectSingleNode("*[2][local-name()='menu']/*[1][@id='$($split.First)'][@onAction='$($split.Handler)']")) "$($split.Id) must have $($split.Main) as its main button and $($split.First) first in its menu, both with $($split.Handler)."
+    if ($split.Call) {
+        Assert-Check ((Get-ProcedureCode -Source $ribbonStateSource -Name $split.Handler) -match "Case `"$($split.Main)`", `"$($split.First)`"\s+Call $($split.Call)") "$($split.Handler) must run the same command for $($split.Main) and $($split.First)."
+    }
+}
+foreach ($pair in 'btnMergeTextOneFormat=MergeTextBoxes(True)', 'btnSplitText=SplitTextBoxes') {
+    $buttonId, $command = $pair -split '=', 2
+    Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='grpAdjust']//*[@id='$buttonId'][@onAction='OnAction_Adjust']") -and
+        (Get-ProcedureCode -Source $ribbonStateSource -Name 'OnAction_Adjust') -match "Case `"$buttonId`"\s+Call $([regex]::Escape($command))") "Adjust must contain $buttonId, which runs $command."
+}
+# Line steps: every value is read before the first is written (a run
+# that merges with its neighbour half way would be stepped twice), and nothing
+# is written when one value is at its smallest.
+$adjustSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod09_Adjust.bas') -Raw -Encoding utf8
+foreach ($routine in @('ChangeLineSpacing')) {
+    $adjustCode = Get-ProcedureCode -Source $adjustSource -Name $routine
+    $undoAt = $adjustCode.IndexOf('PL_BeginUndoEntry')
+    $firstWrite = [regex]::Match($adjustCode, '\.(?:Font\.Size|SpaceWithin) = ')
+    Assert-Check ($undoAt -gt 0 -and $firstWrite.Success -and $firstWrite.Index -gt $undoAt -and $adjustCode.LastIndexOf('steps.Add') -lt $undoAt) "$routine must read every value before it writes the first."
+    Assert-Check ($adjustCode -match 'Nothing was changed\."[^\r\n]*\r?\n\s+Exit Sub\s+End If[\s\S]*PL_BeginUndoEntry') "$routine must stop before any change when a value is already at its smallest."
+    Assert-Check ($adjustCode -match 'ErrHandler:[\s\S]*PL_FreezeRedraw False') "$routine must redraw the window again after an error."
+}
+# Table Lines: style and hand-made lines and fills go in one step, the header
+# rows and the filled cells are read before that, and white header text does not
+# vanish with its fill.
+$tableSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod10_Table.bas') -Raw -Encoding utf8
+$tableMain = Get-ProcedureCode -Source $tableSource -Name 'FormatTableLines'
+Assert-Check ($tableMain.IndexOf('HeaderRowCount(') -gt 0 -and $tableMain.IndexOf('HeaderRowCount(') -lt $tableMain.IndexOf('PL_BeginUndoEntry') -and $tableMain -match 'ErrHandler:[\s\S]*PL_FreezeRedraw False') 'Table Lines must read the header rows before the first change and redraw after an error.'
+$tableOne = Get-ProcedureCode -Source $tableSource -Name 'FormatOneTable'
+Assert-Check ($tableOne -match 'ReadableParts\([\s\S]*tbl\.ApplyStyle cSTYLE_NO_GRID, False[\s\S]*KeepTextReadable\(' ) 'Table Lines must note the filled cells, clear the style, then keep the text of those cells readable.'
+# Merge and Split: everything is checked before the first change, the rest of a
+# failed run can be undone, and boxes are deleted only after their text is over.
+$textBoxSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod11_TextBoxes.bas') -Raw -Encoding utf8
+foreach ($routine in 'MergeTextBoxes', 'SplitTextBoxes') {
+    $code = Get-ProcedureCode -Source $textBoxSource -Name $routine
+    Assert-Check ($code -match 'SelectedTextBoxes\(problem\)[\s\S]*If problem <> "" Then[\s\S]*Exit Sub[\s\S]*PL_BeginUndoEntry[\s\S]*ErrHandler:[\s\S]*PL_FreezeRedraw False') "$routine must check the selection before the first change and redraw after an error."
+}
+$mergeCode = Get-ProcedureCode -Source $textBoxSource -Name 'MergeTextBoxes'
+Assert-Check ($mergeCode.LastIndexOf('JoinTexts(') -lt $mergeCode.IndexOf('.Delete')) 'Merge Text must add all text before it deletes a box.'
+# A shape clicked inside a group: Selection.ShapeRange is the whole group.
+foreach ($pickTool in @(@($adjustSource, 'SelectedTextParts'), @($tableSource, 'SelectedTableShapes'), @($fontSource, 'ProcessSelectionForNumberColor'), @($templateSource, 'GetSelectedBadge'))) {
+    $pickCode = Get-ProcedureCode -Source $pickTool[0] -Name $pickTool[1]
+    Assert-Check ($pickCode -match 'PL_SelectedShapes\(' -and $pickCode -notmatch '\.(?:Child)?ShapeRange\b') "$($pickTool[1]) must take the shapes from PL_SelectedShapes, or it works on the whole group."
+}
+# Several selected table cells are a ppSelectionShapes selection (measured):
+# every tool that goes through the shapes must ask which cells are marked.
+foreach ($cellTool in @(@($adjustSource, 'AddShapeText'), @($fontSource, 'ProcessSelectionForNumberColor'))) {
+    Assert-Check ((Get-ProcedureCode -Source $cellTool[0] -Name $cellTool[1]) -match 'PL_HasSelectedCells\(shp\.Table\)') "$($cellTool[1]) must change only the selected table cells when some are selected."
+}
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='btnAddNumberBadge'][local-name()='button'][not(@idQ)][@onAction='OnAction_AddNumberBadge']")) 'Add Badge needs the local id btnAddNumberBadge (Quick Access Toolbar copies point at it) and its VBA callback.'
+Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='btnRenumberBadges'][@onAction='OnAction_RenumberBadges']")) 'Renumber Badges must call OnAction_RenumberBadges.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='btnAddNotesBox'][@onAction='OnAction_AddNotesBox']")) 'Add Notes Box must call OnAction_AddNotesBox.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='btnAddHighlightBox'][@onAction='OnAction_AddHighlightBox']")) 'Add Highlight Box must call OnAction_AddHighlightBox.'
 # Badge Settings keeps three choices: color, size, style. Shape (always a
@@ -1247,7 +1346,7 @@ Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'IsClearableShape
 $restoreFx = Get-ProcedureCode -Source $templateSource -Name 'RestoreNotesEffects'
 Assert-Check ($restoreFx -match 'target = rec\(0\) - missingSoFar' -and $restoreFx -match 'If eff\.Index <> target Then eff\.MoveTo target' -and $restoreFx -match 'If Not settled Then RestoreNotesEffects = RestoreNotesEffects \+ 1') 'A restored effect must go to its recorded place (AddEffect may put it last; an effect not restored moves the later ones up), and one that did not settle must be counted.'
 Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'PairGap') -match 'Abs\(badge\.Left \+ badge\.Width \+ cNOTES_GAP - textShp\.Left\)') 'PairGap must measure from the badge place left of the text box, so a badge on top of the text never wins.'
-Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'NotesBoxIsWhole') -match 'If rowBadge\.Count > 0 Or LabelIndex\(') 'A text row with no badge to copy must not force the box to be ungrouped.'
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'NotesBoxIsWhole') -match 'If rowBadge\.Count > 0 Or n > 0 Then Exit Function' -and $buildNotes -match 'ElseIf copyPass = 2 And n > 0 Then') 'NotesBoxIsWhole and BuildNotesBox must agree on when a missing badge copy can be made: a copy made inside a box that stays grouped would end up outside the group.'
 Assert-Check ($ungroupNotes -match 'altText = altText & vbCrLf & shp\.AlternativeText') 'Every notes group''s alt text must be carried to the new group.'
 Assert-Check ($buildNotes -match 'noRoom = Not LayoutNotesRows\(' -and $layoutRows -match 'LayoutNotesRows = \(textLeft \+ w <= slideW' -and $notesMain -match 'If noRoom Then noRoomSlides = JoinListItem\(' -and $notesMain -match 'If noRoomSlides <> "" Then note = JoinLines\(note, "Slide " & noRoomSlides & ": a badge copy in the notes box is too wide') 'Add Notes Box must tell the user when the descriptions have no room on the slide.'
 $recordFx = Get-ProcedureCode -Source $templateSource -Name 'RecordNotesEffects'
@@ -1265,6 +1364,18 @@ $ownTitle = [regex]::Match(($allVbaSource -replace ' _\r?\n\s*', ' '), '(?im)Msg
 Assert-Check (-not $ownTitle.Success) "A message box uses a PowerPoint dialog title the live tests leave alone: $($ownTitle.Value)"
 $highlight = Get-ProcedureCode -Source $templateSource -Name 'AddHighlightBox'
 Assert-Check ($templateSource -match 'Private Const cHIGHLIGHT_WEIGHT As Single = 1\.5!' -and $highlight -match 'Line\.ForeColor\.RGB = Settings_HexToRGB\(Settings_GetBadgeFillColor\(\)\)' -and $highlight -match 'Fill\.Visible = msoFalse') 'Highlight box: 1.5 pt outline in the badge color, no fill.'
+
+# Renumber Badges: all questions come before the first change; only
+# DeleteNotesRows deletes, and rows with text only after a Yes.
+$renumber = Get-ProcedureCode -Source $templateSource -Name 'RenumberBadges'
+$renumberUndo = $renumber.IndexOf('PL_BeginUndoEntry')
+Assert-Check ($renumberUndo -gt $renumber.IndexOf('vbYesNoCancel') -and $renumberUndo -gt $renumber.IndexOf('MapBadgeSequence(') -and $renumber.IndexOf('DeleteNotesRows(') -gt $renumberUndo -and $renumber.IndexOf('ApplyBadgeLabels(') -gt $renumberUndo) 'Renumber Badges must ask everything before it changes anything.'
+Assert-Check ($renumber -match 'If deleteTextRows Then\s+Call DeleteNotesRows\(textRows\)\s+Else\s+Call MarkRowsKept\(textRows\)' -and ([regex]::Matches($renumber, 'deleteTextRows = True')).Count -eq 1 -and $renumber -match 'Case vbYes\s+deleteTextRows = True') 'Notes rows with text may be deleted only after the user said Yes.'
+Assert-Check ($renumber.IndexOf('FindNotesBox(') -gt 0 -and $renumber.IndexOf('FindNotesBox(') -lt $renumber.IndexOf('MapBadgeSequence(')) 'Renumber Badges must refuse a second notes box before it pairs any rows.'
+foreach ($renumberProc in 'RenumberBadges', 'FindRowsWithoutBadge', 'MarkRowsKept', 'ApplyBadgeLabels', 'SetBadgeLabel', 'MakeRoomForBadge') {
+    Assert-Check ((Get-ProcedureCode -Source $templateSource -Name $renumberProc) -notmatch '\.Delete\b') "$renumberProc must not delete shapes itself."
+}
+Assert-Check ((Get-ProcedureCode -Source $templateSource -Name 'AddNumberBadge') -match 'FindNotesBox\(sld, notesGroup, notesFrame\) = 2[\s\S]*PL_BeginUndoEntry[\s\S]*MakeRoomForBadge\(sld, number\)[\s\S]*CreateBadgeShape\(') 'Add Badge must make room for an inserted number inside its own undo entry.'
 
 # Behavior test: number color on a badge fill (YIQ rule).
 if (Test-Path -LiteralPath $cscript) {
@@ -1299,12 +1410,12 @@ WScript.Echo out
     }
 }
 
-# Template Tools order: Add Title, Clear Below, Title Settings | Add Stamp,
+# Add Title menu order: Add Title, Clear Below, Title Settings | Add Stamp,
 # Clear Stamp, Stamp Settings. Apply Font has Font Settings. The Developer tab
 # keeps only the email settings.
 $templateOrder = @($ribbonXml.SelectNodes("//*[local-name()='menu'][@id='mnuTemplate']/*") | ForEach-Object { $_.GetAttribute('id') })
 $expectedTemplateOrder = @('btnAddSlideTitle', 'btnClearBelowTitle', 'mnuTitleSettings', 'sepTemplateContentTools', 'btnStampSecurity', 'btnClearSecurityStamp', 'mnuStampSettings')
-Assert-Check (($templateOrder -join ',') -ceq ($expectedTemplateOrder -join ',')) "Template Tools order is $($templateOrder -join ', ')."
+Assert-Check (($templateOrder -join ',') -ceq ($expectedTemplateOrder -join ',')) "Add Title menu order is $($templateOrder -join ', ')."
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='mnuStampSettings']/*[@id='btnStampText']")) 'Stamp Settings must contain the Stamp Text item.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[@id='mnuStampSettings']/*[local-name()='menu'][@id='mnuStampColor']")) 'Stamp Settings must contain the Stamp Color menu.'
 Assert-Check ($null -ne $ribbonXml.SelectSingleNode("//*[local-name()='menu'][@id='mnuApplyFont']/*[local-name()='menu'][@id='mnuFontSettings']")) 'Apply Font must contain Font Settings.'

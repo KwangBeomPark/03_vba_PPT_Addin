@@ -410,7 +410,7 @@ End Function
 ' PowerPoint has no Application.StatusBar. Progress and results are recorded as
 ' the last command's result text (RibbonState_SetToolStatus) for the live
 ' tests; nothing is shown on the ribbon, because a status label there made the
-' Tools group too wide. Progress updates still call DoEvents to keep
+' group it sat in too wide. Progress updates still call DoEvents to keep
 ' PowerPoint responsive. Anything the user must see goes through PL_MsgBox.
 '====================================================================
 Public Sub PL_UpdateStatusBar(ByVal msg As String)
@@ -577,3 +577,34 @@ Public Function PL_IsCancelRequested() As Boolean
     On Error GoTo 0
 End Function
 
+' True when the selection marks cells of this table. Several selected cells
+' arrive as a selected shape (ppSelectionShapes), not as a text selection, so a
+' tool that only looks at Selection.Type changes the whole table. A table
+' selected as a whole has every cell marked. In a text selection the cursor's
+' own cell is marked too, so ask only when the type is ppSelectionShapes.
+Public Function PL_HasSelectedCells(ByVal tbl As Table) As Boolean
+    Dim r As Long
+    Dim c As Long
+    For r = 1 To tbl.Rows.Count
+        For c = 1 To tbl.Columns.Count
+            If tbl.Cell(r, c).Selected Then
+                PL_HasSelectedCells = True
+                Exit Function
+            End If
+        Next c
+    Next r
+End Function
+
+' The shapes someone selected: when shapes were clicked inside a group, those
+' and not the whole group (Selection.ShapeRange gives the group). Nothing when
+' the selection has no shapes, such as text in the notes pane.
+Public Function PL_SelectedShapes(ByVal sel As Selection) As ShapeRange
+    Dim insideGroup As Boolean
+    On Error Resume Next
+    insideGroup = sel.HasChildShapeRange
+    If insideGroup Then
+        Set PL_SelectedShapes = sel.ChildShapeRange
+    Else
+        Set PL_SelectedShapes = sel.ShapeRange
+    End If
+End Function

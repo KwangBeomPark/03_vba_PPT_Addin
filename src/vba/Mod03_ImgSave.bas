@@ -1,7 +1,7 @@
 Attribute VB_Name = "Mod03_ImgSave"
 Option Explicit
 
-' Copy Slide as PNG: uses the Home tab Settings > Slide Width (default 1000 px),
+' Copy Slide as PNG: uses the PL Tools tab Settings > Slide Width (default 1000 px),
 ' the same width as Send to me and Export Images, plus the Settings outline and
 ' PNG/JPG options. There is no separate clipboard width setting.
 Private Const cCF_BITMAP As Long = 2

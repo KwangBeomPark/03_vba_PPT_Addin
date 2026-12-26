@@ -67,7 +67,7 @@ def main(source_pptm=None):
         else:
             matching_addins = [
                 addin for addin in powerpoint.AddIns
-                if addin.Name.startswith("PLToolsPPTAddin") and addin.Loaded
+                if "PLToolsPPTAddin" in addin.Name and addin.Loaded  # installed as App03_PLToolsPPTAddin_v...
             ]
             if not matching_addins:
                 raise AssertionError("No loaded PLToolsPPTAddin was found in PowerPoint.AddIns.")

@@ -41,6 +41,8 @@ Private Const cKEY_STAMP_COLOR As String = "StampColor"
 Private Const cKEY_BADGE_FILL_COLOR As String = "BadgeFillColor"
 Private Const cKEY_BADGE_SIZE As String = "BadgeSize"
 Private Const cKEY_BADGE_STYLE As String = "BadgeStyle"
+Private Const cKEY_TABLE_LINE_COLOR As String = "TableLineColor"
+Private Const cKEY_TABLE_LINE_WEIGHT As String = "TableLineWeight"
 ' Set to "1" once the Common values were copied into App_PPT.
 Private Const cKEY_COMMON_IMPORTED As String = "CommonImported"
 
@@ -433,6 +435,45 @@ Public Function Settings_SaveBadgeSize(ByVal sizeText As String) As Boolean
     If v < 0.1! Or v > 1! Then Exit Function
     SaveSetting cAPP_SUITE, cSEC_APP_PPT, cKEY_BADGE_SIZE, Replace(CStr(v), ",", ".")
     Settings_SaveBadgeSize = True
+End Function
+
+' ---- Table Lines --------------------------------------------------------
+Public Function Settings_GetTableLineColor() As String
+    Dim sVal As String
+    sVal = Settings_NormalizeHexColor(Trim$(GetSetting(cAPP_SUITE, cSEC_APP_PPT, cKEY_TABLE_LINE_COLOR, "")))
+    If sVal <> "" Then
+        Settings_GetTableLineColor = sVal
+    Else
+        Settings_GetTableLineColor = cAUTO_TABLE_LINE_COLOR
+    End If
+End Function
+
+Public Function Settings_SaveTableLineColor(ByVal colorText As String) As Boolean
+    Dim norm As String
+    norm = Settings_NormalizeHexColor(Trim$(colorText))
+    If norm = "" Then Exit Function
+    SaveSetting cAPP_SUITE, cSEC_APP_PPT, cKEY_TABLE_LINE_COLOR, norm
+    Settings_SaveTableLineColor = True
+End Function
+
+' Line weight in points (0.25 to 6).
+Public Function Settings_GetTableLineWeight() As Single
+    Dim v As Single
+    If Settings_TryParseSingle(Trim$(GetSetting(cAPP_SUITE, cSEC_APP_PPT, cKEY_TABLE_LINE_WEIGHT, "")), v) Then
+        If v >= 0.25! And v <= 6! Then
+            Settings_GetTableLineWeight = v
+            Exit Function
+        End If
+    End If
+    Settings_GetTableLineWeight = cAUTO_TABLE_LINE_WEIGHT
+End Function
+
+Public Function Settings_SaveTableLineWeight(ByVal weightText As String) As Boolean
+    Dim v As Single
+    If Not Settings_TryParseSingle(weightText, v) Then Exit Function
+    If v < 0.25! Or v > 6! Then Exit Function
+    SaveSetting cAPP_SUITE, cSEC_APP_PPT, cKEY_TABLE_LINE_WEIGHT, Replace(CStr(v), ",", ".")
+    Settings_SaveTableLineWeight = True
 End Function
 
 Public Function Settings_GetPageNumberFormat() As Long

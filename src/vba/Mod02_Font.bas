@@ -478,11 +478,17 @@ Private Sub ProcessSelectionForNumberColor(ByVal sPattern As String, ByVal color
     PL_FreezeRedraw True
 
     Dim itemsTouched As Long
+    Dim picked As ShapeRange
+    Set picked = PL_SelectedShapes(sel)
 
     If sel.Type = ppSelectionShapes Then
+        ' Several selected table cells arrive here as well: only those change.
         Dim shp As Shape
-        For Each shp In sel.ShapeRange
-            itemsTouched = itemsTouched + ProcessShapeForNumberColor(shp, reg, colorRGB)
+        Dim cellsOnly As Boolean
+        For Each shp In picked
+            cellsOnly = False
+            If shp.HasTable = msoTrue Then cellsOnly = PL_HasSelectedCells(shp.Table)
+            itemsTouched = itemsTouched + ProcessShapeForNumberColor(shp, reg, colorRGB, 0, cellsOnly)
         Next shp
 
     ElseIf sel.Type = ppSelectionText Then
@@ -493,28 +499,18 @@ Private Sub ProcessSelectionForNumberColor(ByVal sPattern As String, ByVal color
         selTextLen = selTextRange.Length
         On Error GoTo 0
 
-        Dim inTable As Boolean
-        Dim caretShp As Shape
-        On Error Resume Next
-        For Each caretShp In sel.ShapeRange
-            If caretShp.HasTable = msoTrue Then inTable = True
-        Next caretShp
-        On Error GoTo 0
-
-        If inTable And ColorSelectedTableCells(sel, reg, colorRGB, False) > 1 Then
-            ColorSelectedTableCells sel, reg, colorRGB, True
-            itemsTouched = 1
-        ElseIf selTextLen > 0 Then
+        If selTextLen > 0 Then
             ' Dragged text selection inside a table cell OR inside a standard text box/shape
             ApplyColorToMatchedRanges selTextRange, reg, colorRGB
             itemsTouched = 1
         Else
             ' Blinking caret in a cell or text box: recolor the enclosing shape/table
-            On Error Resume Next
-            For Each caretShp In sel.ShapeRange
-                itemsTouched = itemsTouched + ProcessShapeForNumberColor(caretShp, reg, colorRGB)
-            Next caretShp
-            On Error GoTo 0
+            Dim caretShp As Shape
+            If Not picked Is Nothing Then
+                For Each caretShp In picked
+                    itemsTouched = itemsTouched + ProcessShapeForNumberColor(caretShp, reg, colorRGB)
+                Next caretShp
+            End If
         End If
     End If
 
@@ -540,55 +536,19 @@ Private Sub ProcessSelectionForNumberColor(ByVal sPattern As String, ByVal color
     End If
 End Sub
 
-' Counts the table cells marked Selected in the current selection; also colors
-' them when bApply is True. Callers first count (bApply=False) because the
-' caret's own cell reports Selected=True, which must not hijack the
-' whole-table caret behavior.
-Private Function ColorSelectedTableCells(ByVal sel As Selection, ByVal reg As Object, _
-                                         ByVal colorRGB As Long, ByVal bApply As Boolean) As Long
-    On Error Resume Next
-
-    Dim shp As Shape
-    Dim r As Long, c As Long
-    Dim cellCount As Long
-
-    Dim tbl As Table
-    Dim tblCell As Cell
-    Dim tf As TextFrame
-    For Each shp In sel.ShapeRange
-        If shp.HasTable = msoTrue Then
-            Set tbl = shp.Table
-            For r = 1 To tbl.Rows.Count
-                For c = 1 To tbl.Columns.Count
-                    Set tblCell = tbl.Cell(r, c)
-                    If tblCell.Selected Then
-                        cellCount = cellCount + 1
-                        If bApply Then
-                            Set tf = tblCell.Shape.TextFrame
-                            If tf.HasText = msoTrue Then
-                                ApplyColorToMatchedRanges tf.TextRange, reg, colorRGB
-                            End If
-                        End If
-                    End If
-                Next c
-            Next r
-        End If
-    Next shp
-
-    ColorSelectedTableCells = cellCount
-End Function
-
 ' Recolors matching numbers in tables, text boxes, shapes, and recurses into
 ' groups to find nested shapes/tables. Returns the number of items processed.
 Private Function ProcessShapeForNumberColor(ByVal shp As Shape, ByVal reg As Object, _
                                             ByVal colorRGB As Long, _
-                                            Optional ByVal depth As Long = 0) As Long
+                                            Optional ByVal depth As Long = 0, _
+                                            Optional ByVal selectedCellsOnly As Boolean = False) As Long
     If shp Is Nothing Then Exit Function
     If depth > cMAX_RECURSION_DEPTH Then Exit Function
 
     On Error Resume Next
 
     Dim itemsTouched As Long
+    Dim useCell As Boolean
     Dim tbl As Table
     Dim r As Long, c As Long
     Dim tf As TextFrame
@@ -601,9 +561,13 @@ Private Function ProcessShapeForNumberColor(ByVal shp As Shape, ByVal reg As Obj
             Set tbl = .Table
             For r = 1 To tbl.Rows.Count
                 For c = 1 To tbl.Columns.Count
-                    Set tf = tbl.Cell(r, c).Shape.TextFrame
-                    If tf.HasText = msoTrue Then
-                        ApplyColorToMatchedRanges tf.TextRange, reg, colorRGB
+                    useCell = True
+                    If selectedCellsOnly Then useCell = tbl.Cell(r, c).Selected
+                    If useCell Then
+                        Set tf = tbl.Cell(r, c).Shape.TextFrame
+                        If tf.HasText = msoTrue Then
+                            ApplyColorToMatchedRanges tf.TextRange, reg, colorRGB
+                        End If
                     End If
                 Next c
             Next r

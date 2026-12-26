@@ -28,7 +28,7 @@ The update client rejects tags that are not `vMAJOR.MINOR.PATCH`, unexpected ass
 5. Confirm every ribbon icon actually renders. An invalid `imageMso` fails silently as a blank
    icon, and the static checks can only prove the value is well-formed, not that it exists.
    `Test-StaticChecks.ps1` prints the full `imageMso` inventory for this walkthrough. Drop the
-   `Send via Notes`, `Apply Font`, `Settings` and `Template Tools` menus so the child icons are
+   `Send via Notes`, `Apply Font`, `Settings`, `Add Title` and `Table Settings` menus so the child icons are
    rendered too.
 6. Confirm the version constant, release tag, and asset filename match exactly, and that the
    update channel repository exists and is public: `gh repo view KwangBeomPark/03_vba_PPT_Addin --json visibility`
@@ -53,7 +53,7 @@ PowerPoint cannot open a `.ppam` for editing (`Presentations.Open` refuses add-i
 $finalPpam = '<final PPAM path verified in PowerPoint>'
 $verifiedHash = (Get-FileHash -LiteralPath $finalPpam -Algorithm SHA256).Hash
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Package-SignedAddin.ps1 `
-  -PackageOnly -Version v1_4_1 -SignedPpamPath $finalPpam -OfficeVerifiedSha256 $verifiedHash
+  -PackageOnly -Version v1_7_0 -SignedPpamPath $finalPpam -OfficeVerifiedSha256 $verifiedHash
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed; existing official files must be preserved.' }
 ```
 
@@ -63,11 +63,11 @@ Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Test-Releas
 
 ## Publishing example
 
-Publication is a separate user action. Run this only after the final Office verification and successful packaging. Use the public binary channel explicitly, and never use `--clobber`. The release notes must identify the corresponding private source commit and verified user-facing changes. GitHub's generated source archives are separate from uploaded assets.
+Publication is a separate user action. Run this only after the final Office verification and successful packaging. Name the repository explicitly, and never use `--clobber`. The release notes must identify the source commit in this repository and verified user-facing changes. GitHub's generated source archives are separate from uploaded assets.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$version = '1.4.1'
+$version = '1.7.0'
 $tag = 'v' + $version
 $repo = 'KwangBeomPark/03_vba_PPT_Addin'
 $installer = 'App03_PLToolsPPTAddin_Setup_v' + $version.Replace('.', '_') + '.exe'

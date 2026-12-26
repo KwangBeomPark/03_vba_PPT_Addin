@@ -3,16 +3,17 @@ Live verification for the v1.3 UX features of PL Tools:
   1. result feedback (the last-result text the add-in records; the ribbon no
      longer shows it)
   2. one Ctrl+Z per command (Application.Run path; with --keys also a real ribbon click)
-  3. with --keys only: keytips drive the ribbon (Alt, H, Y F, D and Alt, H, Y C)
+  3. with --keys only: keytips drive the ribbon (Highlight: Minus and Copy Slide)
   4. Copy Slide as PNG places CF_BITMAP and the registered PNG format
-  5. Home-tab update label state and the asynchronous daily check (start-up path)
+  5. update button label state and the asynchronous daily check (start-up path)
 
 Icons are verified by scripts/Test-Icons.ps1 and keytip assignment, read-only,
-by scripts/Test-RibbonKeytips.ps1. Use --keys only while nobody else is using
+by scripts/test_adjust_tools_live.py. Use --keys only while nobody else is using
 the PC: it brings PowerPoint to the front and sends keystrokes.
 
-Preconditions: PowerPoint is closed, and only the build under test auto-loads
-(run scripts/Register-Addin.ps1 after building).
+Precondition: PowerPoint is closed. Under test is the newest
+release\\PLToolsPPTAddin_v<x_y_z>.ppam, loaded under a scratch name with
+installed PL Tools add-ins unloaded for the session only.
 
 Side effects: replaces the clipboard contents; temporarily rewrites
 %LOCALAPPDATA%\\PLToolsPPTAddin\\update-check.ini and restores it afterwards;
@@ -24,10 +25,14 @@ import gc
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import threading
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import datetime
 
 import win32api
@@ -45,6 +50,7 @@ RED = 220 + 50 * 256 + 50 * 65536
 DOWN, UP = "↓", "↑"
 STATE_PATH = os.path.join(os.environ["LOCALAPPDATA"], "PLToolsPPTAddin", "update-check.ini")
 CLIPBOARD_MARKER = "PLTOOLS_CLIPBOARD_MARKER"
+SCRATCH = "PLToolsPPTAddin_v9_9_4"
 # Keystroke tests steal focus and type into PowerPoint; opt in only on an idle PC.
 USE_KEYS = "--keys" in sys.argv[1:]
 results = []
@@ -169,35 +175,99 @@ def wait_for_exit():
     return False
 
 
+def add_scratch_addin(ppt, ppam, scratch):
+    """Loads a copy of ppam as <scratch>.ppam and unloads the installed PL Tools
+    add-ins for this session. Returns (installed, tmp) for remove_scratch_addin."""
+    installed = {ppt.AddIns(i).Name: (bool(ppt.AddIns(i).Loaded), bool(ppt.AddIns(i).AutoLoad))
+                 for i in range(1, ppt.AddIns.Count + 1)}
+    tmp = tempfile.mkdtemp(prefix="pltools-test-")
+    copy = os.path.join(tmp, scratch + ".ppam")
+    shutil.copyfile(ppam, copy)
+    for name, (loaded, _) in installed.items():
+        if loaded and "pltools" in name.lower():
+            ppt.AddIns(name).Loaded = False
+    ppt.AddIns.Add(copy).Loaded = True
+    return installed, tmp
+
+
+def remove_scratch_addin(ppt, scratch, installed):
+    """The scratch registration goes from inside PowerPoint: Office does not see
+    registry changes other processes make, and AddIns.Remove alone does not persist."""
+    try:
+        for i in range(1, ppt.AddIns.Count + 1):
+            if ppt.AddIns(i).Name == scratch:
+                ppt.AddIns(scratch).Loaded = False
+                ppt.AddIns.Remove(scratch)
+                break
+        helper = ppt.Presentations.Add(False)
+        key = "HKCU\\Software\\Microsoft\\Office\\16.0\\PowerPoint\\AddIns\\" + scratch + "\\"
+        helper.VBProject.VBComponents.Add(1).CodeModule.AddFromString(
+            'Function DelKey() As String\n  On Error Resume Next\n  CreateObject("WScript.Shell").RegDelete "'
+            + key + '"\n  DelKey = CStr(Err.Number)\nEnd Function\n')
+        ppt.Run(helper.Name + "!DelKey")
+        helper.Saved = True
+        helper.Close()
+    except Exception as e:  # noqa: BLE001
+        print("[warn] removing the scratch add-in:", e)
+    for name, (loaded, autoload) in installed.items():
+        try:
+            ppt.AddIns(name).Loaded = loaded
+            ppt.AddIns(name).AutoLoad = autoload
+        except Exception as e:  # noqa: BLE001
+            print("[warn] restoring add-in", name, e)
+
+
+def ribbon_keys(ppam, control_id):
+    """The letters to press after Alt for a control, or for the menu it is in:
+    the tab's and its own keytips, read from the ribbon of the add-in under test."""
+    ns = "{http://schemas.microsoft.com/office/2009/07/customui}"
+    with zipfile.ZipFile(ppam) as z:
+        root = ET.fromstring(z.read("customUI/customUI14.xml"))
+    parents = {child: parent for parent in root.iter() for child in parent}
+    node = next(e for e in root.iter() if e.get("id") == control_id)
+    keys = ""
+    # Letters typed into an open menu did not reach it on the PC this was written
+    # on (the menu itself opens), so menu items are reached with arrow_presses.
+    if parents[node].tag == ns + "menu":
+        node = parents[node]
+    while node is not None and node.tag != ns + "tabs":
+        if node.get("keytip"):
+            keys = node.get("keytip") + keys
+        elif node.get("idMso") == "TabHome":
+            keys = "H" + keys
+        node = parents.get(node)
+    return keys
+
+
+def arrow_presses(ppam, control_id):
+    """Down-arrow presses from a menu's first item to this one."""
+    ns = "{http://schemas.microsoft.com/office/2009/07/customui}"
+    with zipfile.ZipFile(ppam) as z:
+        root = ET.fromstring(z.read("customUI/customUI14.xml"))
+    for menu in root.iter(ns + "menu"):
+        items = [c.get("id") for c in menu if c.tag != ns + "menuSeparator"]
+        if control_id in items:
+            return items.index(control_id)
+    raise SystemExit(f"{control_id} is not in a menu.")
+
+
 def start_powerpoint(ppam):
     if powerpoint_running():
         raise SystemExit("PowerPoint is already running; close it before running this test.")
     ppt = win32com.client.DispatchEx("PowerPoint.Application")
     ppt.Visible = True
-    addin = ppt.AddIns.Add(ppam)
-    addin.Loaded = True
-    name = addin.Name
-    addin = None
-    others = [ppt.AddIns(i).Name for i in range(1, ppt.AddIns.Count + 1)
-              if ppt.AddIns(i).Loaded and "PLTools" in ppt.AddIns(i).Name and ppt.AddIns(i).Name != name]
-    if others:
-        quit_ok = quit_if_empty(ppt)
-        ppt = None
-        if not quit_ok:
-            raise SystemExit(LEFT_RUNNING)
-        wait_for_exit()
-        raise SystemExit(f"Another PL Tools add-in is also loaded ({others}); its ribbon would take over the "
-                         "keytips. Run scripts/Register-Addin.ps1 so only the build under test auto-loads.")
-    return ppt, name
+    installed, tmp = add_scratch_addin(ppt, ppam, SCRATCH)
+    return ppt, installed, tmp
 
 
 def run_session(ppam, body):
     """Starts PowerPoint, runs body(ppt, run), then fully shuts PowerPoint down.
     Keeping the session's COM objects local to body lets Quit actually exit."""
-    ppt, name = start_powerpoint(ppam)
+    ppt, installed, tmp = start_powerpoint(ppam)
     try:
-        body(ppt, lambda macro, *a: ppt.Run(f"{name}!{macro}", *a))
+        body(ppt, lambda macro, *a: ppt.Run(f"{SCRATCH}!{macro}", *a))
     finally:
+        remove_scratch_addin(ppt, SCRATCH, installed)
         # Recorded, not raised, so an error in flight is not hidden; the next
         # session then stops at "PowerPoint is already running".
         quit_ok = quit_if_empty(ppt)
@@ -206,6 +276,7 @@ def run_session(ppam, body):
             record("PowerPoint quits after the session", False, LEFT_RUNNING)
         elif not wait_for_exit():
             record("PowerPoint quits after the session", False, "still running after Quit")
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def red_chars(text_range):
@@ -250,7 +321,8 @@ def settle_saved(pres):
 
 
 def tap(hwnd, vk, modifier=None):
-    if win32gui.GetForegroundWindow() != hwnd:
+    # An open ribbon menu is a window of its own, so compare the process.
+    if win32process.GetWindowThreadProcessId(win32gui.GetForegroundWindow())[1] != win32process.GetWindowThreadProcessId(hwnd)[1]:
         raise ForegroundLost("PowerPoint is not the foreground window; no key was sent.")
     if modifier:
         win32api.keybd_event(modifier, 0, 0, 0)
@@ -263,8 +335,6 @@ def tap(hwnd, vk, modifier=None):
 
 
 def keytip_sequence(hwnd, letters):
-    tap(hwnd, win32con.VK_ESCAPE)
-    tap(hwnd, win32con.VK_ESCAPE)
     tap(hwnd, win32con.VK_MENU)
     for ch in letters:
         tap(hwnd, ord(ch))
@@ -377,7 +447,7 @@ def session_ui(ppt, run):
 
         sld.Select()
         run("AddSlideTitleLine")
-        check_status("Add Title & Divider reports slides", r"✓ Title: 1 slides \d\d:\d\d")
+        check_status("Add Title reports slides", r"✓ Title: 1 slides \d\d:\d\d")
 
         # 25 characters is the measured limit before Export & Tools widens.
         longest = max(statuses, key=len)
@@ -407,11 +477,15 @@ def session_ui(ppt, run):
             try:
                 note.TextFrame.TextRange.Text = "second edit"
                 time.sleep(0.4)
-                table_shape.Select()
                 bring_to_front(hwnd)
-                keytip_sequence(hwnd, "HYFD")
+                tap(hwnd, win32con.VK_ESCAPE)
+                tap(hwnd, win32con.VK_ESCAPE)
+                table_shape.Select()  # after the Esc keys: they would deselect it
+                time.sleep(0.4)
+                keytip_sequence(hwnd, ribbon_keys(latest_ppam(), "btnRedSelectedMinus"))
+                time.sleep(1.0)
                 via_ribbon = table_red(table)
-                record("Keytips Alt,H,YF,D run Red Selected: Minus", via_ribbon > 0, f"red chars={via_ribbon}")
+                record("Keytips run Highlight Minus", via_ribbon > 0, f"red chars={via_ribbon}")
                 if via_ribbon > 0:
                     tap(hwnd, ord("Z"), win32con.VK_CONTROL)
                     time.sleep(0.6)
@@ -420,11 +494,27 @@ def session_ui(ppt, run):
                     record("Ctrl+Z keeps the edit made before the click",
                            note.TextFrame.TextRange.Text == "second edit", repr(note.TextFrame.TextRange.Text))
 
-                print("\n[4] Copy Slide as PNG (keytips Alt,H,YC)")
+                # The arrow menu of a split button starts with the usual thing:
+                # Alt, PL, AF, Enter is a click on Apply Font.
+                note.TextFrame.TextRange.Font.Name = "Courier New"
+                time.sleep(0.4)
+                bring_to_front(hwnd)
+                tap(hwnd, win32con.VK_ESCAPE)
+                keytip_sequence(hwnd, ribbon_keys(latest_ppam(), "btnApplyFontCurrentSlide"))
+                for _ in range(arrow_presses(latest_ppam(), "btnApplyFontCurrentSlide")):
+                    tap(hwnd, win32con.VK_DOWN)
+                tap(hwnd, win32con.VK_RETURN)
+                time.sleep(1.5)
+                font = note.TextFrame.TextRange.Font.Name
+                record("Keytips and Enter run Apply Font", font != "Courier New", font)
+
+                print("\n[4] Copy Slide as PNG (keytips)")
                 win.View.GotoSlide(1)
                 record("Presentation settles as saved before copying", settle_saved(pres), f"Saved={pres.Saved}")
                 bring_to_front(hwnd)
-                keytip_sequence(hwnd, "HYC")
+                tap(hwnd, win32con.VK_ESCAPE)
+                tap(hwnd, win32con.VK_ESCAPE)
+                keytip_sequence(hwnd, ribbon_keys(latest_ppam(), "btnCopySlidePng"))
                 time.sleep(1.0)
                 via = "keytip"
             except ForegroundLost as exc:
@@ -433,7 +523,7 @@ def session_ui(ppt, run):
         if via != "keytip":
             if not USE_KEYS:
                 print("\n[3] Keystroke tests skipped: they need an idle PC (pass --keys). "
-                      "Keytip assignment is verified read-only by Test-RibbonKeytips.ps1.")
+                      "Keytip assignment is verified read-only by test_adjust_tools_live.py.")
             print("\n[4] Copy Slide as PNG (Application.Run)")
             win.View.GotoSlide(1)
             record("Presentation settles as saved before copying", settle_saved(pres), f"Saved={pres.Saved}")
@@ -444,7 +534,7 @@ def session_ui(ppt, run):
         record("Clipboard has a bitmap", 2 in formats or 8 in formats, f"formats={formats}")
         ok_png = bool(png_bytes) and png_bytes[:8] == b"\x89PNG\r\n\x1a\n"
         size = Image.open(io.BytesIO(png_bytes)).size if ok_png else None
-        # Copy Slide uses the Home tab Slide Width, 1000 px by default in a new session.
+        # Copy Slide uses the Send group's Slide Width, 1000 px by default in a new session.
         record("Clipboard has the registered PNG format at the 1000 px Slide Width", ok_png and size[0] == 1000, f"size={size}")
         status = run("RibbonState_GetToolStatus")
         record("Copy reports the slide number", re.fullmatch(r"✓ Slide 1 copied \d\d:\d\d", status) is not None, repr(status))
@@ -455,8 +545,8 @@ def session_ui(ppt, run):
 
 
 def session_badge_disabled(ppt, run):
-    print("\n[5] Home-tab update label and daily check")
-    record("Cached newer version is named on the Home-tab update button", bool(run("Update_IsNewerVersionKnown")),
+    print("\n[5] Update button label and daily check")
+    record("Cached newer version is named on the update button", bool(run("Update_IsNewerVersionKnown")),
            f"known={run('Update_GetKnownLatestVersion')}")
     record("Automatic check reads as disabled", run("Update_GetAutoCheckEnabled") is False, "AutoCheck=False seeded")
     time.sleep(6)

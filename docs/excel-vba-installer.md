@@ -1,6 +1,6 @@
 # Installer Registry Contract for PL Tools
 
-PL Tools reads its settings only from the per-user registry location below. Any installer that prepares a user's PC (for example the separate Excel add-in installer used for company deployment) writes these values. Users can also set them in the add-in (Home tab menus and the Developer tab), which writes the same keys.
+PL Tools reads its settings only from the per-user registry location below. Any installer that prepares a user's PC (for example the separate Excel add-in installer used for company deployment) writes these values. Users can also set them in the add-in (PL Tools tab menus and the Developer tab), which writes the same keys.
 
 Do not put a real SMTP server, company domain, or recipient list in this public repository. Keep them in the internal installer.
 
@@ -22,7 +22,7 @@ From VBA, write them with `SaveSetting "PL_Suite", "<section>", "<key>", <value>
 | `KoreanFont` | `App_PPT` | Yes | Font for East Asian (Korean, Chinese, Japanese) text; shown as "Asian Font" in Apply Font > Font Settings |
 | `EnglishFont` | `App_PPT` | Yes | Font for English text and numbers |
 | `SecurityStampDefault` | `App_PPT` | Optional | Company default for the slide stamp text |
-| `SecurityStampText`, `StampColor`, `SkipFirstSlides`, `DividerTop`, `DividerWeight`, `DividerColor`, `TitleFontSize`, `RedHighlightColor`, `PageNumberFormat` | `App_PPT` | No | Preferences set in the add-in's Home tab menus (Template Tools > Title Settings and Stamp Settings; Apply Font: Highlight Color; Page Numbers: Skip First, Format) |
+| `SecurityStampText`, `StampColor`, `SkipFirstSlides`, `DividerTop`, `DividerWeight`, `DividerColor`, `TitleFontSize`, `RedHighlightColor`, `PageNumberFormat`, `TableLineColor`, `TableLineWeight`, `BadgeFillColor`, `BadgeSize`, `BadgeStyle` | `App_PPT` | No | Preferences set in the add-in's PL Tools tab menus (Add Title > Title Settings and Stamp Settings; Table Settings: Line Color, Line Weight, Highlight Color; Badge Settings; Page Numbers: Skip First, Format) |
 | `CommonImported` | `App_PPT` | No | Set by the add-in after its one-time copy of the old `Common` values |
 
 Rules:

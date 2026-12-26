@@ -1,8 +1,9 @@
 """
-Live check of the Home-tab update button in real PowerPoint.
+Live check of the update button in real PowerPoint: always on the PL Tools tab,
+and on the Home tab only while a newer version is known.
 
 1. A newer version already known (update-check.ini says 9.9.9): the button on
-   the real ribbon reads New v9.9.9 (read through UI Automation) and its icon
+   the real ribbon, on both tabs, reads New v9.9.9 (read through UI Automation) and its icon
    is the red HighImportance "!": the callback's answer, and red pixels in the
    button's icon area on screen (none once it is back to the blue Info icon).
    A screenshot of the ribbon is saved for a look as well.
@@ -11,7 +12,8 @@ Live check of the Home-tab update button in real PowerPoint.
    by itself), then a shape on the slide is clicked through COM, which fires
    PowerPoint's WindowSelectionChange event. The published version (older
    than 9.9.9) must replace the known one and the ribbon must read
-   Check Updates again. The same once more with a new presentation instead
+   Check Updates again on the PL Tools tab and be gone from the Home tab. The
+   same once more with a new presentation instead
    of a click. That step checks behaviour only: a new window also makes
    PowerPoint call the ribbon callbacks, which poll too, so the build before
    the events were added passes it as well (it fails steps 1 and 2).
@@ -55,7 +57,8 @@ results = []
 SESSION = {}
 
 # Names and screen rectangles of the buttons on the PowerPoint frame's ribbon,
-# through UI Automation (read-only: no keystrokes, no focus change).
+# through UI Automation (no keystrokes), after opening a tab: PL Tools, or the one
+# before it (Home, whose name depends on the Office language).
 UIA_SCRIPT = r"""
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -63,6 +66,13 @@ $A = [System.Windows.Automation.AutomationElement]
 $frame = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
     (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'PPTFrameClass')))
 if ($null -eq $frame) { Write-Output '<no frame>'; exit }
+$tabs = @($frame.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+    (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem))))
+$i = [array]::IndexOf(@($tabs | ForEach-Object { $_.Current.Name }), 'PL Tools')
+if ($i -lt 1) { Write-Output '<no PL Tools tab>'; exit }
+if ($env:PLT_TAB -eq 'Home') { $i-- }
+$tabs[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Start-Sleep -Milliseconds 700
 $cond = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
 foreach ($b in $frame.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)) {
     $r = $b.Current.BoundingRectangle
@@ -76,10 +86,12 @@ def record(name, ok, detail):
     print(f"  -> {'PASS' if ok else 'FAIL'}: {name} | {detail}")
 
 
-def update_buttons_on_ribbon():
-    """(name, (left, top, right, bottom)) of every update button on the ribbon."""
+def update_buttons_on_ribbon(tab):
+    """(name, (left, top, right, bottom)) of every update button on a tab
+    ("PL Tools" or "Home")."""
     out = subprocess.run(["powershell", "-NoProfile", "-Command", UIA_SCRIPT],
-                         capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+                         capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         env={**os.environ, "PLT_TAB": tab}).stdout
     found = []
     for line in out.splitlines():
         parts = line.rsplit("|", 4)
@@ -88,25 +100,29 @@ def update_buttons_on_ribbon():
     return found
 
 
-def ribbon_update_buttons():
-    return [name for name, _ in update_buttons_on_ribbon()]
+def ribbon_update_buttons(tab):
+    return [name for name, _ in update_buttons_on_ribbon(tab)]
 
 
-def red_pixels_in_icon(hwnd):
-    """Red pixels in the icon area (the left square) of the one update button
-    on screen, or None when there is not exactly one."""
+def red_pixels_in_icon(hwnd, tab):
+    """Red pixels in the icon area (the left square, or the upper half of the
+    large button) of the one update button on a tab, or None when there is not
+    exactly one."""
     # In front and maximized first: maximizing lays the ribbon out again, so
     # the button is found only after that.
     live.bring_to_front(hwnd)
     time.sleep(0.8)
     if win32gui.GetForegroundWindow() != hwnd:
         return None
-    buttons = update_buttons_on_ribbon()
+    buttons = update_buttons_on_ribbon(tab)
     if len(buttons) != 1:
         return None
     left, top, right, bottom = buttons[0][1]
-    side = bottom - top
-    img = ImageGrab.grab((left, top, min(right, left + side), bottom), all_screens=True).convert("RGB")
+    if tab == "PL Tools":
+        bottom = (top + bottom) // 2
+    else:
+        right = min(right, left + bottom - top)
+    img = ImageGrab.grab((left, top, right, bottom), all_screens=True).convert("RGB")
     return sum(1 for r, g, b in (img.getpixel((x, y)) for x in range(img.width) for y in range(img.height)) if r > 170 and g < 90 and b < 90)
 
 
@@ -201,10 +217,11 @@ def run_test(ppam, shot):
         # folds the button away, so maximize before reading it.
         live.bring_to_front(hwnd)
         time.sleep(0.8)
-        names = ribbon_update_buttons()
-        record("The real ribbon reads New v9.9.9", names == ["New v" + KNOWN], names)
-        red = red_pixels_in_icon(hwnd)
-        record("The button's icon is red on screen", red is not None and red >= 8, f"red pixels={red}")
+        for tab in ("PL Tools", "Home"):
+            names = ribbon_update_buttons(tab)
+            record(f"The {tab} tab reads New v9.9.9", names == ["New v" + KNOWN], names)
+            red = red_pixels_in_icon(hwnd, tab)
+            record("  its icon is red on screen", red is not None and red >= 8, f"red pixels={red}")
         live.bring_to_front(hwnd)
         time.sleep(1)
         l, t, r, _ = win32gui.GetWindowRect(hwnd)
@@ -227,10 +244,12 @@ def run_test(ppam, shot):
                bool(re.match(r"^\d+\.\d+\.\d+$", str(known))) and known != KNOWN,
                f"known={known} after {i} click(s)")
         time.sleep(1)
-        names = ribbon_update_buttons()
-        record("The real ribbon reads Check Updates again", names == ["Check Updates"], names)
+        names = ribbon_update_buttons("Home")
+        record("The button is gone from the Home tab", names == [], names)
+        names = ribbon_update_buttons("PL Tools")
+        record("The PL Tools tab reads Check Updates again", names == ["Check Updates"], names)
         record("Icon is Info again", run("RibbonState_HomeUpdateImage") == "Info", run("RibbonState_HomeUpdateImage"))
-        red = red_pixels_in_icon(hwnd)
+        red = red_pixels_in_icon(hwnd, "PL Tools")
         record("The button's icon has no red on screen any more", red == 0, f"red pixels={red}")
 
         print("\n[3] The answer reaches the button when a presentation is made")

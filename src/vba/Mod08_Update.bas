@@ -1,7 +1,7 @@
 Attribute VB_Name = "Mod08_Update"
 Option Explicit
 
-Public Const PL_TOOLS_VERSION As String = "1.6.1"
+Public Const PL_TOOLS_VERSION As String = "1.7.0"
 
 Private Const cUPDATE_OWNER As String = "KwangBeomPark"
 Private Const cUPDATE_REPOSITORY As String = "03_vba_PPT_Addin"
@@ -75,7 +75,7 @@ Private Function Update_LatestReleaseApiUrl() As String
 End Function
 
 ' =====================================================================
-' Background daily check (Home-tab update label only - never downloads or prompts)
+' Background daily check (update button label only - never downloads or prompts)
 ' =====================================================================
 
 ' Starts an asynchronous latest-release request when automatic checks are on
@@ -123,7 +123,7 @@ Public Function Update_PollBackgroundCheck() As Boolean
     Set m_backgroundHttp = Nothing
 
     If CLng(http.Status) = 200 Then
-        ' A latest release whose tag cannot be used clears the Home-tab update
+        ' A latest release whose tag cannot be used clears the update button's
         ' label rather than leaving an older known version (that Check for
         ' Updates would then reject) on display.
         m_sKnownLatestVersion = Update_GetReleaseTagVersion(CStr(http.ResponseText))
@@ -175,7 +175,7 @@ Public Sub Update_SetAutoCheckEnabled(ByVal enabled As Boolean)
     Update_SaveState
 End Sub
 
-' Keeps the Home-tab update label consistent with an explicit Check for Updates result.
+' Keeps the update button's label consistent with an explicit Check for Updates result.
 Private Sub Update_RecordCheckResult(ByVal latestVersion As String)
     Update_LoadState
     m_sKnownLatestVersion = latestVersion
@@ -331,7 +331,7 @@ Public Sub Update_CheckForLatestRelease()
 
     Dim latestVersion As String
     latestVersion = Update_GetReleaseTagVersion(responseJson)
-    ' Record even an unusable tag (as "") so the Home-tab label matches this result.
+    ' Record even an unusable tag (as "") so the button's label matches this result.
     Call Update_RecordCheckResult(latestVersion)
     If latestVersion = "" Then
         Err.Raise vbObjectError + 811, cRoutine, _

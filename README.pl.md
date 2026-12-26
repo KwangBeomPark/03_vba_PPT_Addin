@@ -16,12 +16,15 @@ Scalanie slajdów od wielu autorów często wiąże się ze żmudnym poprawianie
 
 ## Zastosowania w pracy biurowej
 
-| Sytuacja | Funkcja na wstążce | Rezultat |
+| Sytuacja | Funkcja na karcie PL Tools | Rezultat |
 | :--- | :--- | :--- |
-| Szybka weryfikacja robocza | `Send` | Wyślij wybrane slajdy do siebie, podając tylko zakres slajdów i temat |
+| Szybka weryfikacja robocza | `Send to me` | Wyślij wybrane slajdy do siebie, podając tylko zakres slajdów |
 | Dystrybucja tego samego pliku do różnych odbiorców | `Send via Notes` | Wykorzystaj odbiorców, temat, treść, załącznik i opcje obrazu zapisane w notatkach slajdu |
-| Wykończenie raportu zarządczego | `Apply Font` + `Template Tools` | Zastosuj standardowe czcionki, linie tytułowe, klauzule poufności i numerację stron |
-| Błyskawiczne udostępnienie slajdu na czacie/mailu | `Copy Slide as PNG` | Skopiuj bieżący slajd do schowka jako obraz PNG o szerokości Slide Width z karty Narzędzia główne (domyślnie 1000 px) |
+| Wykończenie raportu zarządczego | `Apply Font` + `Add Title` | Zastosuj standardowe czcionki, linie tytułowe, klauzule poufności i numerację stron |
+| Błyskawiczne udostępnienie slajdu na czacie/mailu | `Copy Slide` | Skopiuj bieżący slajd do schowka jako obraz o szerokości Slide Width z menu `Settings` (domyślnie 1000 px) |
+| Instrukcja krok po kroku | `Add Badge` + `Notes Box` + `Renumber Badges` | Ponumeruj kroki na zrzucie ekranu, opisz je obok i uzupełnij numerację po usunięciu jednego z nich |
+| Tabela w raporcie | `Table Lines` | Jedno kliknięcie zostawia linie tylko nad i pod nagłówkiem oraz na dole tabeli |
+| Porządkowanie pól tekstowych | `Merge Text` / `Split Text` | Połącz kilka pól w jedno albo podziel pole tam, gdzie zmienia się rozmiar tekstu |
 | Eksport slajdów jako obrazy | `Export Images` | Zapisz widoczne slajdy jako pliki PNG |
 
 Znaczenie `Notatek Slajdu 1`, `Notatek Slajdu 2` i `Notatek Slajdu 3` jest definiowane przez użytkownika (np. Slajd 1: przegląd roboczy zespołu, Slajd 2: pełna dystrybucja miesięczna, Slajd 3: podsumowanie dla zarządu).
@@ -31,10 +34,10 @@ Znaczenie `Notatek Slajdu 1`, `Notatek Slajdu 2` i `Notatek Slajdu 3` jest defin
 ## Przewodnik po funkcjach
 
 ### 1. Dystrybucja e-mail
-- **`Send`**: Wpisz zakres w polu `Slides` (np. `All`, `1-5`, `1~5`, `1,3,5`) i sprawdź temat. Wiadomość jest wysyłana na adres e-mail bieżącego użytkownika bez zbędnych okien dialogowych.
+- **`Send to me`**: Wpisz zakres w polu `Slides` (np. `All`, `1-5`, `1~5`, `1,3,5`) i kliknij. Wiadomość z tematem `[PL Tools] <tytuł prezentacji>` trafia na Twój adres e-mail bez dodatkowych pytań.
 - **`Settings`**: Menu grupujące kontur obrazu, dołączanie oryginalnego pliku PPT, format PNG/JPG oraz szerokość slajdu.
-- **`Est. Size`**: Szacuje rozmiar wiadomości. Dodatek ostrzega przy przekroczeniu 10 MB i blokuje wysyłkę od 20 MB.
-- **`Attach PPT`**: Przed dołączeniem sprawdza, czy oryginalny plik prezentacji został zapisany.
+- **Limit rozmiaru**: Przed wysłaniem dodatek sumuje rozmiar obrazów i załącznika, pyta o zgodę powyżej 10 MB i nie wysyła wiadomości od 20 MB.
+- **`Attach PPT file`** (w menu `Settings`): Przed dołączeniem sprawdza, czy oryginalny plik prezentacji został zapisany.
 
 ### 2. Notatki slajdów jako szablony wysyłki
 Funkcja `Send via Notes` odczytuje blok `[PL_TOOLS_EMAIL]` z notatek wybranego slajdu (1, 2 lub 3). Etykiety przycisków na wstążce aktualizują się dynamicznie w zależności od konfiguracji i znacznika `[Mail]`.
@@ -69,10 +72,12 @@ W załączeniu przesyłam podsumowanie tygodnia.
 
 ## 🚀 Instalacja i aktualizacja dodatku
 
-1. Pobierz plik dodatku **`PLToolsPPTAddin-vX.Y.Z.ppam`** z zakładki **[Releases](https://github.com/KwangBeomPark/03_vba_PPT_Addin/releases)**.
-2. Otwórz program PowerPoint, przejdź do: **Opcje** → **Dodatki** → wybierz **Dodatki programu PowerPoint** na dole i kliknij **Przejdź...**.
-3. Kliknij **Dodaj nowy...**, wskaż pobrany plik `.ppam` i włącz dodatek.
-4. Na wstążce programu PowerPoint pojawi się dedykowana karta narzędziowa.
+1. Pobierz instalator **`App03_PLToolsPPTAddin_Setup_v<wersja>.exe`** z zakładki **[Releases](https://github.com/KwangBeomPark/03_vba_PPT_Addin/releases)**.
+2. Zamknij program PowerPoint i uruchom instalator. Uprawnienia administratora nie są potrzebne, a starsze wersje PL Tools zostaną usunięte.
+3. Po otwarciu programu PowerPoint karta **PL Tools** znajduje się tuż za kartą Narzędzia główne. Aby wysyłać e-maile, najpierw ustaw domenę i serwer SMTP na karcie Deweloper.
+4. Gdy pojawi się nowa wersja, przycisk `Check Updates` zmieni się w czerwony `New vX.Y.Z`.
+
+Pełny opis funkcji: [README w języku angielskim](README.md).
 
 ---
 

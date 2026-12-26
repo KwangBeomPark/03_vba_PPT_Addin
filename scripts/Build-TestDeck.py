@@ -229,7 +229,7 @@ def main():
 
     # Bottom Notice Box
     add_card(s1, 20, 396, 920, 120, "💡 표지 슬라이드 테스트 포인트 (Cover Page Test Points)", [
-        "1. [Send via Notes]: 이 슬라이드 노트에 [Mail]주간보고[/Mail] 설정이 있습니다. Home > 'Send via Notes' 드롭다운을 여세요.",
+        "1. [Send via Notes]: 이 슬라이드 노트에 [Mail]주간보고[/Mail] 설정이 있습니다. PL Tools > 'Send via Notes' 드롭다운을 여세요.",
         "   ✅ Expected: 첫 번째 버튼 레이블이 'Slide 1: SendEmail[주간보고]'로 표시됨  ☐ Pass 기준: 대괄호 안 태그명 '주간보고' 정확히 일치",
         "2. [Skip First N Slides]: Page Numbers에서 1 Slide를 선택한 후 'Page No. : Whole Slides'를 실행하세요.",
         "   ✅ Expected: 1번 표지엔 쪽번호 없음, 2번 슬라이드부터 1 / 10으로 시작  ☐ Pass 기준: 1번 슬라이드 하단에 텍스트박스가 생기지 않아야 함"
@@ -266,11 +266,11 @@ test-cc@company.com
     # -------------------------------------------------------------
     print("Building Slide 2: Font Replacement...")
     s2 = pres.Slides.Add(2, ppLayoutBlank)
-    add_header(s2, "폰트 일괄 적용 테스트 (Apply Font: Current / All / Masters)", "01_기본기능", "Home > Apply Font")
+    add_header(s2, "폰트 일괄 적용 테스트 (Apply Font: Current / All / Masters)", "01_기본기능", "PL Tools > Apply Font")
 
     add_card(s2, 20, 58, 920, 82, "테스트 가이드 (Font Replacement Guide)", [
         "• Developer 탭에서 Asian Font·English Font 설정을 먼저 확인하세요 (둘 다 비어 있으면 경고 팝업 후 중단됩니다).",
-        "• Home > Apply Font > [Current Slide Only] 클릭 → 아래 글상자·도형·표·그룹(바탕체/궁서체/Times New Roman)이 즉시 일괄 변환됩니다.",
+        "• PL Tools > [Apply Font] 클릭 → 아래 글상자·도형·표·그룹(바탕체/궁서체/Times New Roman)이 즉시 일괄 변환됩니다.",
         "• [Slide Masters & Layouts] 클릭 후에는 반드시 View > Slide Master로 진입해 마스터 제목/본문 텍스트 폰트도 바뀌었는지 확인하세요.",
         "✅ Expected: 국문은 Asian Font, 영문/숫자는 English Font로 전환  ☐ Pass 기준: 4개 객체 전부 반영 + 완료 팝업 없이 조용히(silent) 적용"
     ], bg_color=C_BLUE_LIGHT, border_color=C_BLUE_BORDER, title_color=C_BLUE, font_size=9.0, radius=0.03)
@@ -382,7 +382,7 @@ test-cc@company.com
     # Bottom Notice Box
     add_card(s2, 20, 410, 920, 115, "💡 슬라이드 2 노트 연동 (Send via Notes [Slide 2: 경영진보고])", [
         "• 이 슬라이드 2의 노트에는 [Mail]경영진보고[/Mail] 태그가 포함된 [PL_TOOLS_EMAIL] 블록이 설정되어 있습니다.",
-        "• 리본 Home > 'Send via Notes' 메뉴를 열면 두 번째 항목이 'Slide 2: SendEmail[경영진보고]'로 표시됩니다.",
+        "• 리본 PL Tools > 'Send via Notes' 메뉴를 열면 두 번째 항목이 'Slide 2: SendEmail[경영진보고]'로 표시됩니다.",
         "• 해당 버튼 클릭 시 확인창에 수신자(director@company.com), 슬라이드 범위(2,5,7), PPT 첨부(True)가 그대로 표시되는지 확인 후 '아니오'로 취소하세요.",
         "✅ Expected: 확인창의 모든 값이 노트 블록 내용과 정확히 일치  ☐ Pass 기준: Cc 없음, Outline=False, Width=1000 값까지 빠짐없이 반영"
     ], bg_color=C_SLATE_BG, border_color=C_BORDER, title_color=C_NAVY, font_size=9.2, radius=0.03)
@@ -411,14 +411,14 @@ director@company.com
     # -------------------------------------------------------------
     print("Building Slide 3: SetUpNote Test...")
     s3 = pres.Slides.Add(3, ppLayoutBlank)
-    add_header(s3, "Send via Notes 슬라이드 노트 자동 생성(SetUpNote) 테스트", "01_기본기능", "Home > Send via Notes")
+    add_header(s3, "Send via Notes 슬라이드 노트 자동 생성(SetUpNote) 테스트", "01_기본기능", "PL Tools > Send via Notes")
 
     card3_w = 296
     card3_h = 325
     add_card(s3, 20, 68, card3_w, card3_h, "1. 현재 슬라이드 3의 상태 (Empty Note)", [
         "• 현재 이 슬라이드(Slide 3)의 노트는 완전히 비어 있습니다(Empty).",
         "",
-        "• 리본 메뉴 Home > [Send via Notes] 드롭다운을 클릭해 보세요.",
+        "• 리본 메뉴 PL Tools > [Send via Notes] 드롭다운을 클릭해 보세요.",
         "",
         "• 1번, 2번 버튼과 달리 3번째 버튼은:",
         "  👉 'Slide 3: SetUpNote'",
@@ -446,7 +446,7 @@ director@company.com
     ], bg_color=C_BLUE_LIGHT, border_color=C_BLUE_BORDER, title_color=C_BLUE, font_size=9.5, radius=0.04)
 
     add_card(s3, 644, 68, card3_w, card3_h, "3. 동적 메뉴 실시간 갱신 확인", [
-        "• 템플릿 생성 후 다시 Home > [Send via Notes] 드롭다운을 클릭합니다.",
+        "• 템플릿 생성 후 다시 PL Tools > [Send via Notes] 드롭다운을 클릭합니다.",
         "",
         "• 버튼 레이블이 즉시 다음과 같이 실시간 변경되었는지 확인합니다:",
         "  👉 'Slide 3: SendEmail'",
@@ -489,8 +489,8 @@ director@company.com
     txt_shape.TextFrame.MarginLeft = txt_shape.TextFrame.MarginRight = txt_shape.TextFrame.MarginTop = txt_shape.TextFrame.MarginBottom = 0
     txt_shape.TextFrame.VerticalAnchor = msoAnchorMiddle
 
-    add_card(s4, 20, 48, 920, 88, "테스트 시나리오: Add Title & Divider / Clear Content Below Divider", [
-        "1. [Add Title & Divider]: 클릭 시 상단 가로선(PL_SlideTitleLine, 36pt)과 제목 글상자가 재생성됩니다 (이미 있으면 삭제 후 재생성 → 제목 텍스트가 'Slide Title'로 초기화됨).",
+    add_card(s4, 20, 48, 920, 88, "테스트 시나리오: Add Title / Clear Content Below Divider", [
+        "1. [Add Title]: 클릭 시 상단 가로선(PL_SlideTitleLine, 36pt)과 제목 글상자가 재생성됩니다 (이미 있으면 삭제 후 재생성 → 제목 텍스트가 'Slide Title'로 초기화됨).",
         "2. [Clear Content Below Divider]: 클릭 시 현재 파일을 자동 저장 후 동일 폴더에 '*_BeforeClearBelowTitleLine_yyyymmdd_hhnnss.pptx' 백업이 생성되고,",
         "   제목선(36pt) 아래 임시 도형만 삭제되며 제목선·제목·플레이스홀더는 유지됩니다.",
         "✅ Expected: 확인 팝업에 삭제 대상 개수(4개)와 백업 경로가 표시됨  ☐ Pass 기준: 실행 후 백업 파일 존재 + 아래 4개 붉은 상자만 삭제됨"
@@ -525,7 +525,7 @@ director@company.com
     ], bg_color=C_SLATE_BG, border_color=C_BORDER, title_color=C_TEXT_MUTED, font_size=8.8, radius=0.02)
 
     note_s4 = """[템플릿 도구 테스트]
-1. Add Title & Divider: 상단 제목선과 텍스트박스를 자동 추가합니다.
+1. Add Title: 상단 제목선과 텍스트박스를 자동 추가합니다.
 2. Clear Content Below Divider: 제목선 아래의 모든 일반 도형을 안전하게 정리하며, 실행 전 백업본을 자동 생성합니다."""
     set_notes(s4, note_s4)
 
@@ -534,10 +534,10 @@ director@company.com
     # -------------------------------------------------------------
     print("Building Slide 5: Highlight Numbers...")
     s5 = pres.Slides.Add(5, ppLayoutBlank)
-    add_header(s5, "수치 색상 서식 테스트: Highlight (Minus, Delta, Down, Up)", "02_서식및보안", "Home > Apply Font")
+    add_header(s5, "수치 색상 서식 테스트: Highlight (Minus, Delta, Down, Up)", "02_서식및보안", "PL Tools > Table")
 
     add_card(s5, 20, 56, 920, 48, "테스트 방법 (Number Color Formatting Guide)", [
-        "• 표 셀/글상자를 선택 후 Home > Apply Font > [Highlight: Minus] 또는 [Highlight: Up] 클릭 (숫자·%·%p·p·전각％ｐＰ·유니코드 마이너스− 인식).",
+        "• 표 셀/글상자를 선택 후 PL Tools > Table > [Highlight Minus] 또는 [Highlight Up] 클릭 (숫자·%·%p·p·전각％ｐＰ·유니코드 마이너스− 인식).",
         "⚠️ 핵심 규칙: Δ·△·▲·▼(삼각형)는 방향과 무관하게 전부 'Minus' 대상! 오직 ↑ 화살표만 'Up' 대상입니다.  ✅ Expected: RGB(220,50,50)로 변경  ☐ Pass 기준: 대조군 셀은 무변화"
     ], bg_color=C_RED_LIGHT, border_color=C_RED_BORDER, title_color=C_RED, font_size=8.6, radius=0.03)
 
@@ -684,13 +684,13 @@ director@company.com
     # -------------------------------------------------------------
     print("Building Slide 6: Security Stamp...")
     s6 = pres.Slides.Add(6, ppLayoutBlank)
-    add_header(s6, "보안 라벨 스탬프 (Slide Stamp) 적용 및 제거 테스트", "02_서식및보안", "Template Tools > Security Stamp")
+    add_header(s6, "보안 라벨 스탬프 (Slide Stamp) 적용 및 제거 테스트", "02_서식및보안", "Add Title ⌄ > Security Stamp")
 
     add_card(s6, 20, 58, 920, 116, "보안 스탬프 테스트 가이드 (Security Watermark Stamp)", [
-        "1. [스탬프 생성]: Home > Template Tools > [Slide Stamp] 클릭 → 모든 슬라이드+마스터 상단 중앙(36pt 이내)에 'Internal Use Only' 스탬프 일괄 생성.",
+        "1. [스탬프 생성]: PL Tools > Add Title ⌄ > [Slide Stamp] 클릭 → 모든 슬라이드+마스터 상단 중앙(36pt 이내)에 'Internal Use Only' 스탬프 일괄 생성.",
         "   ✅ Expected: View > Slide Master 진입 시 마스터 상단에도 동일 스탬프 확인  ☐ Pass 기준: 슬라이드·마스터 전체 중복 없이 1개씩만 존재",
         "2. [문구 커스텀]: Developer 탭 > [Slide Stamp:]에서 '대외비'로 수정 후 재실행 → 기존 스탬프 자동 정리 후 새 문구로 교체.",
-        "3. [스탬프 일괄 삭제]: Template Tools > [Clear Slide Stamp] 클릭 → 확인창 Yes 시 모든 슬라이드+마스터에서 스탬프 완전 삭제.",
+        "3. [스탬프 일괄 삭제]: Add Title ⌄ > [Clear Slide Stamp] 클릭 → 확인창 Yes 시 모든 슬라이드+마스터에서 스탬프 완전 삭제.",
         "   ✅ Expected: Normal/Slide Master 양쪽 뷰에서 스탬프 0개  ☐ Pass 기준: 재실행해도 중복 생성되지 않음(멱등성)"
     ], bg_color=C_PURPLE_LIGHT, border_color=C_PURPLE_BORDER, title_color=C_PURPLE, font_size=8.8, radius=0.025)
 
@@ -918,7 +918,7 @@ Mod04는 PL Tools 쪽번호 도형과 슬라이드 하단 10% 범위의 '유첨'
         "■ 원클릭 슬라이드 메일 전송",
         "• Developer 탭에서 SMTPServer,",
         "  EmailDomain 설정 확인",
-        "• Home > [Send] 버튼 클릭 시",
+        "• PL Tools > [Send] 버튼 클릭 시",
         "  Slides 입력란의 슬라이드를",
         "  본인 이메일로 인라인 전송",
         "",
@@ -992,7 +992,7 @@ Mod04는 PL Tools 쪽번호 도형과 슬라이드 하단 10% 범위의 '유첨'
         "   - 이메일 본문에 삽입되는 인라인 이미지 목록에서도 이 숨김 슬라이드는 안전하게 제외됩니다.",
         "",
         "4. 검증 방법:",
-        "   - Home > Export Images 실행 후 생성된 폴더 내 이미지 파일 목록에서 11번 슬라이드가 누락(제외)되어 있는지 확인하세요.",
+        "   - PL Tools > Export Images 실행 후 생성된 폴더 내 이미지 파일 목록에서 11번 슬라이드가 누락(제외)되어 있는지 확인하세요.",
         "",
         "✅ Expected: PPT_ImageExport 폴더 및 발송 메일 첨부 이미지 모두에서 11번 슬라이드 파일이 없음",
         "☐ Pass 기준: 'All' 입력 시 생성 파일 개수 = 전체 슬라이드 수 - 1 (숨김 슬라이드 자동 제외)"
