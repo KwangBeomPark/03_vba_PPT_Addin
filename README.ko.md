@@ -2,6 +2,8 @@
 
 *다른 언어로 보기: [English](README.md), [한국어](README.ko.md), [Polski](README.pl.md)*
 
+**[📘 사용법 한 장으로 보기](#한-장-사용법)** · **[🎬 62초 영상 보기](#사용-모습-보기)** · **[⬇️ 매뉴얼 PPT 받기](docs/manual/PLTools_Manual.ko.pptx?raw=true)**
+
 > **보고서 취합 공수 절감 · 폰트 및 서식 일괄 표준화 · 파워포인트 내 빠른 메일 공유**
 
 **PPT 리포팅 워크플로 애드인**은 여러 팀원이 작성한 슬라이드를 취합하거나 정기 보고서를 다듬을 때 발생하는 반복적인 서식 정리 수작업을 줄이기 위해 제작된 실무 도구입니다.
@@ -12,7 +14,21 @@
   <img src="assets/ppt_addin_infographic.svg" width="950" alt="PPT 리포팅 워크플로 애드인 기술 아키텍처 인포그래픽">
 </p>
 
-![PPT Ribbon Add-in 사용 흐름](assets/manual.ko.png)
+## 한 장 사용법
+
+<p align="center">
+  <a href="docs/manual/PLTools_Manual.ko.pptx?raw=true"><img src="docs/manual/PLTools_Manual.ko.png" width="926" alt="PL Tools 한 장 사용법: Adjust로 상자 맞춤, Table Lines로 표 정리, Apply Font로 글꼴 통일, Alt P L B로 번호표 붙이기, 처음 한 번만 할 일 세 가지와 막힐 때 볼 것"></a>
+</p>
+
+*그림을 누르면 사용 영상이 들어 있는 2장짜리 PowerPoint 파일(약 3.7MB)을 받습니다. 영상은 슬라이드 쇼(F5)에서 움직입니다. 다른 언어:* [English](docs/manual/PLTools_Manual.en.pptx?raw=true) · [Polski](docs/manual/PLTools_Manual.pl.pptx?raw=true)
+
+## 사용 모습 보기
+
+<p align="center">
+  <img src="assets/pltools-demo.ko.gif" width="926" alt="자막이 있는 PL Tools 데모: 상자 맞춤, 표 정리, 글꼴 통일, 매뉴얼 번호표">
+</p>
+
+*62초, 예시 자료로 PowerPoint에서 녹화했습니다. 글꼴은 `Apply Font`에 정해 둔 것으로 바뀌며, 영상은 기본 글꼴입니다.*
 
 ## 업무 상황별 사용법
 
@@ -30,6 +46,10 @@
 `Slide 1 Notes`, `Slide 2 Notes`, `Slide 3 Notes`의 의미는 사용자가 정할 수 있습니다. 예를 들면 Slide 1은 실무진 검토용, Slide 2는 완성 자료 전체 공유용, Slide 3은 경영진 보고용 프리셋으로 운영할 수 있습니다. 번호 자체에 의미가 고정된 것은 아니므로 자료별 전송 목적에 맞게 사용하면 됩니다.
 
 ## 기능별 가이드
+
+PL Tools 탭의 모든 버튼을 한눈에 보면 다음과 같습니다.
+
+![묶음별로 정리한 PL Tools 탭의 모든 버튼](assets/manual.ko.png)
 
 ### 1. 메일 공유
 
@@ -265,7 +285,9 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 - `src/vba/Mod10_Table.bas`: `Table Lines`
 - `src/vba/Mod11_TextBoxes.bas`: `Merge Text`, `Split Text`
 - `src/vba/Cls_AppEvents.cls`: PL Tools를 누르지 않아도 백그라운드 업데이트 확인 결과를 업데이트 버튼에 반영하는 PowerPoint 이벤트
-- `assets/manual.ko.png` / `assets/manual.en.png`: README 사용 흐름 인포그래픽
+- `assets/manual.ko/en/pl.png`: README의 전체 버튼 안내 그림
+- `assets/pltools-demo.ko/en/pl.gif`: 자막이 있는 시연 영상
+- `docs/manual/`: 3개 국어 2장짜리 PowerPoint 매뉴얼과 README에 넣는 1쪽 그림
 - `release/`: 로컬 빌드·서명·패키징 산출물 폴더 (저장소에 넣지 않음. 서명한 설치 파일은 GitHub Releases에 게시)
 - `docs/excel-vba-installer.md`: Excel 설치기가 써야 하는 `PL_Suite` 레지스트리 키 목록
 - `docs/release-process.md`: 공개 업데이트 채널의 버전, 서명, 파일명, 릴리즈 검증 절차

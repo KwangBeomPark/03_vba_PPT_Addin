@@ -22,6 +22,7 @@
 *샘플*
 *sample*
 *.pptx
+!docs/manual/PLTools_Manual.*.pptx
 release/*.pptx
 release/샘플*
 
@@ -31,9 +32,12 @@ PPT_ImageExport/
 *.png
 !assets/manual.ko.png
 !assets/manual.en.png
+!assets/manual.pl.png
+!docs/manual/PLTools_Manual.*.png
 *.jpg
 *.jpeg
 *.gif
+!assets/pltools-demo.*.gif
 *.bmp
 *.tif
 *.tiff

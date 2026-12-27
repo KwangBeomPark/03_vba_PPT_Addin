@@ -23,10 +23,12 @@
   README.md / README.ko.md / README.pl.md
   assets/
     icons/PLToolsPPTAddin.ico   (설치 파일 아이콘, scripts/make_installer_icon.py로 생성)
-    manual.ko.png / manual.en.png
+    manual.ko/en/pl.png         (전체 버튼 안내 그림)
+    pltools-demo.ko/en/pl.gif   (자막 시연 영상)
     ppt_addin_infographic.svg
   docs/
     CODE_MAP.md                 (이 문서)
+    manual/PLTools_Manual.ko/en/pl.pptx, .png   (2장 매뉴얼과 1쪽 그림)
     excel-vba-installer.md
     release-process.md
   installer/
@@ -59,7 +61,8 @@
 - `src/vba/Mod09_Adjust.bas`: `Adjust` 그룹의 `Line - / +`(0.1줄 또는 1pt). 모든 값을 읽어 둔 뒤 절대값으로 쓴다(차이 유지, 병합 셀 중복 적용 방지). 하나라도 최솟값이면 아무것도 바꾸지 않는다. 맞춤·간격 버튼은 PowerPoint 기본 명령(`idMso`)이라 코드가 없다. 선택한 도형은 `Mod00_Common.bas`의 `PL_SelectedShapes`(그룹 안에서 고른 도형은 그 도형만), 표의 셀은 `PL_HasSelectedCells`로 가린다(셀 여러 개 선택은 글자 선택이 아니라 도형 선택으로 온다).
 - `src/vba/Mod10_Table.bas`: `Table Lines`(`FormatTableLines`). 표 스타일 `No Style, No Grid`를 `SaveFormatting=False`로 적용해 스타일·수동 선과 배경을 한 번에 지운 뒤 머리글 위아래와 맨 아래 선만 긋는다. `ApplyStyle`은 `SaveFormatting` 값과 상관없이 글자의 글꼴 이름(영문·한글·복합)과 기울임을 지우므로 조각별로 적어 두었다가 바뀐 것만 되돌린다(`FontParts`, `RestoreFonts`, 1.7.1). 한계: 영문 테마 글꼴은 실제 이름으로만 읽혀서, 테마 제목 글꼴은 이름으로 돌아오고(테마 연결이 끊김) 테마 본문 글꼴과 같은 이름을 직접 고른 글자는 테마를 따라가게 된다. 보이는 모양은 같다. 그 사이 늘어난 행 높이는 PowerPoint가 스스로 되돌린다. 머리글 줄 수(`HeaderRowCount`)는 바꾸기 전에 읽는다. 병합 셀은 각 칸의 `Cell.Shape`가 병합 영역 전체의 위치를 돌려주는 것으로 알아낸다(`Cell.Merged`는 오류가 났다). 배경이 있던 셀에서 읽히던 글자가 배경 제거로 안 보이게 되면 색을 바꾼다(`ReadableParts`, `ColorBehind`).
 - `src/vba/Mod11_TextBoxes.bas`: `Merge Text`(`MergeTextBoxes`), `Split Text`(`SplitTextBoxes`). 나누기는 상자를 복제해 자기 부분만 남기므로 서식이 모두 남는다. 합치기는 클립보드를 쓰지 않으려고 `CopyFont`·`CopyParagraphFormat`이 서식을 하나씩 옮긴다. 상자에 맞춰 줄어든 글자는 보이는 크기와 줄 간격으로 굳힌다(`StopShrinkingText`).
-- `assets/manual.ko.png` / `assets/manual.en.png`: README 상단에 표시되는 사용 안내 그림이다. 실제 PL Tools 탭 화면을 담고 있으므로 리본 구성이 바뀌면 다시 만든다.
+- `assets/manual.ko/en/pl.png`: README 기능별 가이드 첫머리의 전체 버튼 안내 그림이다. 실제 PL Tools 탭 화면을 담고 있으므로 리본 구성이 바뀌면 다시 만든다.
+- `assets/pltools-demo.ko/en/pl.gif`, `docs/manual/PLTools_Manual.ko/en/pl.pptx`·`.png`: 1.7.1 화면을 녹화한 자막 시연과, 그 영상을 넣은 2장 매뉴얼(1쪽 요약, 2쪽 영상)이다. 세 README 맨 위에서 연결한다. 시연에 나오는 버튼의 모양이나 결과가 바뀌면 세 언어를 함께 다시 만든다. 영상이 파일에 들어 있으므로 GIF만 바꾸면 매뉴얼에는 옛 영상이 남는다.
 - `scripts/Build-Addin.ps1`: PowerPoint VBA 프로젝트 모듈 import 및 버전형 바이너리(`.ppam`/`.pptm`) 패키징 스크립트다. (VBA 컴파일은 PowerPoint 내 Debug > Compile VBAProject 수동 작업 필요)
 - `scripts/Package-SignedAddin.ps1`: `-StageOnly`는 기존 배포 파일을 보존하며 `build/`의 고유 디렉터리에 사전 변환한다. `-PackageOnly`는 최종 PPAM 경로와 실제 Office 검증을 확인한 최종 SHA-256을 명시해야 하며, PPAM·버전별 매니페스트·체크섬 세 파일을 준비한다. 서명 파트 존재 검사와 실제 Office 서명 검증을 구분하고 기존 공식 파일 교체·설치는 금지한다. `scripts/Test-ReleasePackaging.ps1`은 격리된 중립 ZIP fixture로 배포 보호를 검증한다.
 - `scripts/Register-Addin.ps1`: 빌드된 최신 버전 애드인을 현재 사용자 환경에 등록/활성화한다. PowerPoint는 종료 시 메모리 상태로 추가 기능 레지스트리 키를 다시 쓰므로, 자동 로드는 개체 모델의 `AddIn.AutoLoad`로 설정하고 다른 PL Tools 버전의 `AutoLoad`는 끈다(레지스트리 직접 쓰기만으로는 이전 버전이 계속 로드됨).

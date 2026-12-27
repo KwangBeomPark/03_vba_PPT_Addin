@@ -2,6 +2,8 @@
 
 *Read this in other languages: [English](README.md), [한국어](README.ko.md), [Polski](README.pl.md)*
 
+**[📘 One-page guide](#one-page-guide)** · **[🎬 62-second demo](#see-it-in-action)** · **[⬇️ Download the manual (PPT)](docs/manual/PLTools_Manual.en.pptx?raw=true)**
+
 > **Reduce Slide Cleanup Effort · One-Click Font & Layout Normalization · One-Click Slide Email Sharing**
 
 **PPT Reporting Workflow Add-in** is a practical PowerPoint VBA/RibbonX tool developed to reduce repetitive formatting effort when preparing and consolidating management reports.
@@ -12,7 +14,21 @@ Consolidating slides from multiple team members often requires tedious manual ad
   <img src="assets/ppt_addin_infographic.svg" width="950" alt="PPT Reporting Workflow Add-in Technical Architecture">
 </p>
 
-![PPT Ribbon Add-in usage overview](assets/manual.en.png)
+## One-Page Guide
+
+<p align="center">
+  <a href="docs/manual/PLTools_Manual.en.pptx?raw=true"><img src="docs/manual/PLTools_Manual.en.png" width="926" alt="PL Tools one-page guide: Adjust to align boxes, Table Lines for tables, Apply Font for fonts, Alt P L B for numbered badges, three first-time steps, and what to do when you are stuck"></a>
+</p>
+
+*Click the picture to download the two-slide PowerPoint manual with the demo (about 3.7 MB). The recording plays in the slide show (F5). Other languages:* [한국어](docs/manual/PLTools_Manual.ko.pptx?raw=true) · [Polski](docs/manual/PLTools_Manual.pl.pptx?raw=true)
+
+## See It in Action
+
+<p align="center">
+  <img src="assets/pltools-demo.en.gif" width="926" alt="PL Tools demo with subtitles: aligning boxes, cleaning up a table, using the same fonts, and numbering the steps of a manual">
+</p>
+
+*62 seconds, recorded in PowerPoint with sample data. The fonts are the ones set in `Apply Font`; the demo uses the defaults.*
 
 ## Workflow by Use Case
 
@@ -30,6 +46,10 @@ Consolidating slides from multiple team members often requires tedious manual ad
 The meaning of `Slide 1 Notes`, `Slide 2 Notes`, and `Slide 3 Notes` is user-defined. For example, Slide 1 can be the working-team review preset, Slide 2 the final full-distribution preset, and Slide 3 an executive-reporting preset. The slide numbers are not hard-coded to those meanings.
 
 ## Feature Guide
+
+All buttons of the PL Tools tab at a glance:
+
+![All buttons of the PL Tools tab, group by group](assets/manual.en.png)
 
 ### 1. Email Sharing
 
@@ -265,7 +285,9 @@ Email sending uses an unauthenticated, non-SSL SMTP server by design. Verify org
 - `src/vba/Mod10_Table.bas`: `Table Lines`
 - `src/vba/Mod11_TextBoxes.bas`: `Merge Text`, `Split Text`
 - `src/vba/Cls_AppEvents.cls`: PowerPoint events that put the background update check's answer on the update button without a PL Tools click
-- `assets/manual.ko.png` / `assets/manual.en.png`: README usage infographics
+- `assets/manual.ko/en/pl.png`: README picture of all buttons
+- `assets/pltools-demo.ko/en/pl.gif`: Subtitled demos
+- `docs/manual/`: Two-slide PowerPoint manual in three languages, with a picture of its first page for the READMEs
 - `release/`: Local build, signing and packaging output (not tracked; signed installers are published on GitHub Releases)
 - `docs/excel-vba-installer.md`: The `PL_Suite` registry keys an Excel installer must write
 - `docs/release-process.md`: Version, signing, asset-name, and verification rules for the public update channel
