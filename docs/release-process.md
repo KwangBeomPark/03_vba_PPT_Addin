@@ -78,7 +78,7 @@ foreach ($name in $names) {
   $localPath[$name] = (Get-Item -LiteralPath (Join-Path $folder $name)).FullName
 }
 $assets = @($names | ForEach-Object { $localPath[$_] })
-gh release create $tag @assets --repo $repo --draft --title "PL Tools $tag" --notes-file "scratch\release_notes_$tag.md"
+gh release create $tag @assets --repo $repo --draft --title "PL Tools PowerPoint Add-in $tag" --notes-file "scratch\release_notes_$tag.md"
 if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed. Inspect the draft; do not overwrite or publish it.' }
 
 $draftText = gh release view $tag --repo $repo --json tagName,isDraft,isPrerelease,assets
