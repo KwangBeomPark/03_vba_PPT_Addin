@@ -2,7 +2,7 @@
 
 *다른 언어로 보기: [English](README.md), [한국어](README.ko.md), [Polski](README.pl.md)*
 
-**[📘 사용법 한 장으로 보기](#한-장-사용법)** · **[🎬 62초 영상 보기](#사용-모습-보기)** · **[⬇️ 매뉴얼 PPT 받기](docs/manual/PLTools_Manual.ko.pptx?raw=true)**
+**[📘 사용법 한 장으로 보기](#한-장-사용법)** · **[🎬 62초 영상 보기](#사용-모습-보기)** · **[⬇️ 매뉴얼 PPT 받기](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.ko.pptx)**
 
 > **보고서 취합 공수 절감 · 폰트 및 서식 일괄 표준화 · 파워포인트 내 빠른 메일 공유**
 
@@ -17,10 +17,10 @@
 ## 한 장 사용법
 
 <p align="center">
-  <a href="docs/manual/PLTools_Manual.ko.pptx?raw=true"><img src="docs/manual/PLTools_Manual.ko.png" width="926" alt="PL Tools 한 장 사용법: Adjust로 상자 맞춤, Table Lines로 표 정리, Apply Font로 글꼴 통일, Alt P L B로 번호표 붙이기, 처음 한 번만 할 일 세 가지와 막힐 때 볼 것"></a>
+  <a href="https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.ko.pptx"><img src="docs/manual/PLTools_Manual.ko.png" width="926" alt="PL Tools 한 장 사용법: Adjust로 상자 맞춤, Table Lines로 표 정리, Apply Font로 글꼴 통일, Alt P L B로 번호표 붙이기, 처음 한 번만 할 일 세 가지와 막힐 때 볼 것"></a>
 </p>
 
-*그림을 누르면 사용 영상이 들어 있는 2장짜리 PowerPoint 파일(약 3.7MB)을 받습니다. 영상은 슬라이드 쇼(F5)에서 움직입니다. 다른 언어:* [English](docs/manual/PLTools_Manual.en.pptx?raw=true) · [Polski](docs/manual/PLTools_Manual.pl.pptx?raw=true)
+*그림을 누르면 사용 영상이 들어 있는 2장짜리 PowerPoint 파일(약 3.7MB)을 받습니다. 영상은 슬라이드 쇼(F5)에서 움직입니다. 다른 언어:* [English](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.en.pptx) · [Polski](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.pl.pptx)
 
 ## 사용 모습 보기
 

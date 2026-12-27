@@ -666,16 +666,22 @@ function Get-HeadingAnchors([string]$Path) {
     $text = [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) -replace '(?ms)^```.*?^```', ''
     return @([regex]::Matches($text, '(?m)^#{1,6}[ \t]+(.+?)[ \t#]*\r?$') | ForEach-Object { ($_.Groups[1].Value.ToLowerInvariant() -replace '[^\p{L}\p{M}\p{N}\p{Pc}\- ]', '') -replace ' ', '-' })
 }
+$rawAddress = "https://raw.githubusercontent.com/$expectedUpdateChannel/main/"
 foreach ($docFile in $channelDocFiles) {
     $docText = [IO.File]::ReadAllText($docFile.FullName, [Text.Encoding]::UTF8) -replace '(?ms)^```.*?^```', ''
     foreach ($link in [regex]::Matches(($docText -replace '`[^`\r\n]+`', ''), '\]\(([^)\s]+)|\b(?:src|href)="([^"]+)"')) {
         $target = $link.Groups[1].Value + $link.Groups[2].Value
+        # A click on a github.com address of a PowerPoint file, relative ones included, ends in
+        # "Error loading page": GitHub opens it as a page. Only the raw address downloads it.
+        $fromRoot = $target.StartsWith($rawAddress, [StringComparison]::Ordinal)
+        if ($fromRoot) { $target = $target.Substring($rawAddress.Length) }
+        Assert-Check ($fromRoot -or $target -notmatch '\.pptx?(?:[?#]|$)') "PowerPoint link in $($docFile.Name) must start with ${rawAddress}: $target"
         if ($target -match '^[a-z][a-z0-9+.-]+:') { continue }
         $path, $anchor = $target -split '#', 2
         $path = [Uri]::UnescapeDataString(($path -replace '\?.*$', ''))
         $file = $docFile.FullName
         if ($path) {
-            $file = Join-Path $docFile.DirectoryName $path
+            $file = Join-Path $(if ($fromRoot) { $repositoryRoot } else { $docFile.DirectoryName }) $path
             $exists = Test-ExactPath $file
             Assert-Check $exists "Broken link in $($docFile.Name): $target"
             if (-not $exists) { continue }
@@ -685,7 +691,7 @@ foreach ($docFile in $channelDocFiles) {
 }
 foreach ($pair in @(@('README.md', 'en'), @('README.ko.md', 'ko'), @('README.pl.md', 'pl'))) {
     $readmeText = [IO.File]::ReadAllText((Join-Path $repositoryRoot $pair[0]), [Text.Encoding]::UTF8)
-    foreach ($media in @('src="assets/pltools-demo.{0}.gif"', 'src="docs/manual/PLTools_Manual.{0}.png"', 'href="docs/manual/PLTools_Manual.{0}.pptx?raw=true"', '](assets/manual.{0}.png)')) {
+    foreach ($media in @('src="assets/pltools-demo.{0}.gif"', 'src="docs/manual/PLTools_Manual.{0}.png"', ('href="' + $rawAddress + 'docs/manual/PLTools_Manual.{0}.pptx"'), '](assets/manual.{0}.png)')) {
         Assert-Check $readmeText.Contains(($media -f $pair[1])) "$($pair[0]) must show its own language: $($media -f $pair[1])"
     }
 }

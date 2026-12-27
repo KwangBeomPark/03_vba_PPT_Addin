@@ -2,7 +2,7 @@
 
 *Przeczytaj w innych językach: [English](README.md), [한국어](README.ko.md), [Polski](README.pl.md)*
 
-**[📘 Instrukcja na jednej stronie](#instrukcja-na-jednej-stronie)** · **[🎬 Pokaz (62 s)](#zobacz-jak-to-działa)** · **[⬇️ Pobierz instrukcję (PPT)](docs/manual/PLTools_Manual.pl.pptx?raw=true)**
+**[📘 Instrukcja na jednej stronie](#instrukcja-na-jednej-stronie)** · **[🎬 Pokaz (62 s)](#zobacz-jak-to-działa)** · **[⬇️ Pobierz instrukcję (PPT)](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.pl.pptx)**
 
 > **Mniej pracy przy formatowaniu · Jednolite czcionki i układ · Szybkie wysyłanie slajdów e-mailem**
 
@@ -17,10 +17,10 @@ Scalanie slajdów od wielu autorów często wiąże się ze żmudnym poprawianie
 ## Instrukcja na jednej stronie
 
 <p align="center">
-  <a href="docs/manual/PLTools_Manual.pl.pptx?raw=true"><img src="docs/manual/PLTools_Manual.pl.png" width="926" alt="Instrukcja PL Tools na jednej stronie: wyrównanie pól w grupie Adjust, tabele z Table Lines, czcionki z Apply Font, numery kroków Alt P L B, trzy kroki na początek i pomoc w razie problemów"></a>
+  <a href="https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.pl.pptx"><img src="docs/manual/PLTools_Manual.pl.png" width="926" alt="Instrukcja PL Tools na jednej stronie: wyrównanie pól w grupie Adjust, tabele z Table Lines, czcionki z Apply Font, numery kroków Alt P L B, trzy kroki na początek i pomoc w razie problemów"></a>
 </p>
 
-*Kliknij obraz, aby pobrać dwustronicową instrukcję PowerPoint z pokazem (około 3,7 MB). Nagranie odtwarza się w pokazie slajdów (F5). Inne języki:* [한국어](docs/manual/PLTools_Manual.ko.pptx?raw=true) · [English](docs/manual/PLTools_Manual.en.pptx?raw=true)
+*Kliknij obraz, aby pobrać dwustronicową instrukcję PowerPoint z pokazem (około 3,7 MB). Nagranie odtwarza się w pokazie slajdów (F5). Inne języki:* [한국어](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.ko.pptx) · [English](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.en.pptx)
 
 ## Zobacz, jak to działa
 

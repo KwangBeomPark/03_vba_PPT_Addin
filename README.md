@@ -2,7 +2,7 @@
 
 *Read this in other languages: [English](README.md), [한국어](README.ko.md), [Polski](README.pl.md)*
 
-**[📘 One-page guide](#one-page-guide)** · **[🎬 62-second demo](#see-it-in-action)** · **[⬇️ Download the manual (PPT)](docs/manual/PLTools_Manual.en.pptx?raw=true)**
+**[📘 One-page guide](#one-page-guide)** · **[🎬 62-second demo](#see-it-in-action)** · **[⬇️ Download the manual (PPT)](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.en.pptx)**
 
 > **Reduce Slide Cleanup Effort · One-Click Font & Layout Normalization · One-Click Slide Email Sharing**
 
@@ -17,10 +17,10 @@ Consolidating slides from multiple team members often requires tedious manual ad
 ## One-Page Guide
 
 <p align="center">
-  <a href="docs/manual/PLTools_Manual.en.pptx?raw=true"><img src="docs/manual/PLTools_Manual.en.png" width="926" alt="PL Tools one-page guide: Adjust to align boxes, Table Lines for tables, Apply Font for fonts, Alt P L B for numbered badges, three first-time steps, and what to do when you are stuck"></a>
+  <a href="https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.en.pptx"><img src="docs/manual/PLTools_Manual.en.png" width="926" alt="PL Tools one-page guide: Adjust to align boxes, Table Lines for tables, Apply Font for fonts, Alt P L B for numbered badges, three first-time steps, and what to do when you are stuck"></a>
 </p>
 
-*Click the picture to download the two-slide PowerPoint manual with the demo (about 3.7 MB). The recording plays in the slide show (F5). Other languages:* [한국어](docs/manual/PLTools_Manual.ko.pptx?raw=true) · [Polski](docs/manual/PLTools_Manual.pl.pptx?raw=true)
+*Click the picture to download the two-slide PowerPoint manual with the demo (about 3.7 MB). The recording plays in the slide show (F5). Other languages:* [한국어](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.ko.pptx) · [Polski](https://raw.githubusercontent.com/KwangBeomPark/03_vba_PPT_Addin/main/docs/manual/PLTools_Manual.pl.pptx)
 
 ## See It in Action
 
