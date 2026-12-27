@@ -1220,6 +1220,7 @@ $tableSource = Get-Content -LiteralPath (Join-Path $vbaRoot 'Mod10_Table.bas') -
 $tableMain = Get-ProcedureCode -Source $tableSource -Name 'FormatTableLines'
 Assert-Check ($tableMain.IndexOf('HeaderRowCount(') -gt 0 -and $tableMain.IndexOf('HeaderRowCount(') -lt $tableMain.IndexOf('PL_BeginUndoEntry') -and $tableMain -match 'ErrHandler:[\s\S]*PL_FreezeRedraw False') 'Table Lines must read the header rows before the first change and redraw after an error.'
 $tableOne = Get-ProcedureCode -Source $tableSource -Name 'FormatOneTable'
+Assert-Check ($tableOne -match '= FontParts\([\s\S]*tbl\.ApplyStyle cSTYLE_NO_GRID, False[\s\S]*RestoreFonts\(' ) 'Table Lines must note the fonts before ApplyStyle (it resets font names and italics) and put them back after it.'
 Assert-Check ($tableOne -match 'ReadableParts\([\s\S]*tbl\.ApplyStyle cSTYLE_NO_GRID, False[\s\S]*KeepTextReadable\(' ) 'Table Lines must note the filled cells, clear the style, then keep the text of those cells readable.'
 # Merge and Split: everything is checked before the first change, the rest of a
 # failed run can be undone, and boxes are deleted only after their text is over.

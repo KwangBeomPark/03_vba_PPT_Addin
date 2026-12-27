@@ -88,7 +88,7 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
   - **`Split Text`**: 글상자를 글자 크기가 바뀌는 곳에서 나눕니다. 예를 들어 24pt 제목 아래 12pt 본문 세 줄이면 제목과 본문, 두 개가 됩니다. 크기가 모두 같으면 문단마다 하나씩 나눕니다. 한 줄에 크기가 섞여 있으면 가장 큰 글자로 봅니다. 글자는 있던 자리에 그대로 있고, 자동 번호도 이어집니다. `Shift+Enter`로 바꾼 줄은 같은 문단이라 나누지 않습니다.
   - `Merge Text`와 `Split Text`는 일반 글상자에서만 됩니다. 표, 슬라이드 제목 같은 개체 틀, 도형, 그룹 안의 글상자, PL Tools가 만든 상자(번호표, 설명 상자, 제목 등)가 섞여 있으면 안내만 하고 아무것도 바꾸지 않습니다. 회전했거나 세로쓰기이거나 여러 단인 글상자는 나누지 않습니다.
 - **`Table` (그룹)**: 보고서용 표를 한 번에 정리합니다.
-  - **`Table Lines`**: 표를 선택하고 누르면 머리글 위아래와 표 맨 아래에만 선을 긋고 머리글을 굵게 합니다. 다른 선과 셀 배경은 지웁니다. 글자색(예: 빨간 `-5%`), 크기, 정렬, 열 너비는 그대로입니다. 배경을 지우면 안 보이게 될 흰 머리글 글자는 읽히는 색으로 바꿉니다. 머리글은 첫 줄입니다. 머리글이 두 줄이면 그 두 줄의 셀을 선택하고 누릅니다(머리글 셀이 아래로 병합돼 있으면 자동으로 압니다). 표 안에 커서만 있어도 되고, 표를 여러 개 선택해도 됩니다.
+  - **`Table Lines`**: 표를 선택하고 누르면 머리글 위아래와 표 맨 아래에만 선을 긋고 머리글을 굵게 합니다. 다른 선과 셀 배경은 지웁니다. 글꼴, 기울임, 글자색(예: 빨간 `-5%`), 크기, 정렬, 열 너비는 그대로입니다. 배경을 지우면 안 보이게 될 흰 머리글 글자는 읽히는 색으로 바꿉니다. 머리글은 첫 줄입니다. 머리글이 두 줄이면 그 두 줄의 셀을 선택하고 누릅니다(머리글 셀이 아래로 병합돼 있으면 자동으로 압니다). 표 안에 커서만 있어도 되고, 표를 여러 개 선택해도 됩니다.
   - **`Table Settings`**: 선 색(회색 `#808080` 기본, 진회색, 검정, 남색, `More Colors...`)과 선 굵기(0.5·0.75·1·1.5·2.25pt 또는 0.25~6pt 직접 입력, 기본 1pt), 아래 `Highlight` 색을 고릅니다. 고른 값은 기억되고, 이미 정리한 표는 `Table Lines`를 다시 누르면 새 값으로 바뀝니다.
   - **`Highlight Minus`**: 선택한 글상자, 도형, 표의 텍스트 내에서 마이너스(`-1.1%p`), 델타/삼각형(`Δ`, `△`, `▲`, `▼`) 및 하향 화살표(`↓`) 수치 단어를 찾아 `Table Settings`의 `Highlight Color`에서 고른 색(기본 빨강 `#DC3232`)으로 변경합니다. 하이픈 앞에 붙은 글자 덩어리가 숫자로 시작하면(`2024-05-01`, `010-1234-5678`, `1-5`, `3%-5%`, 띄어 쓴 `3% - 5%`) 구분자로 보고 바꾸지 않습니다. 영문으로 시작하면 단위나 화살표가 붙은 값만 음수로 봅니다(`YoY-5%`·`FY24-5%`는 변경, `A-1`은 유지). 앞이 공백·괄호·한글·문장 시작이면(`매출 -5%`, `(-3.2%p)`) 음수로 처리합니다. 유니코드 마이너스 `−`는 항상 음수로 처리합니다. 표 셀 안에 커서만 있어도 해당 표 전체에 적용되고, 셀을 여러 개 선택하면 그 셀에만 적용됩니다.
   - **`Highlight Up`**: 선택한 글상자, 도형, 표의 텍스트 내에서 상향 화살표(`↑`) 수치 단어를 찾아 `Highlight Color` 색으로 변경합니다. (일반 `+` 제외)
@@ -127,7 +127,7 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
 
 - **`Export Images`**: 숨김 슬라이드를 제외한 슬라이드를 실행마다 새 타임스탬프 하위 폴더에 PNG로 저장합니다. 한글 파일명을 안전하게 보존하며, 리본의 `Slides` 입력 범위(`g_sSlideNumbers`)와 너비 설정이 연동됩니다. 저장 위치는 `문서\PPT_ImageExport`이고, 끝나면 그 폴더를 열어 줍니다. 대량 슬라이드 내보내기 시 ESC 키로 언제든 안전 취소가 가능합니다.
 - **`Copy Slide`**: 지금 보고 있는 슬라이드를 PNG/JPG 이미지로 클립보드에 복사합니다. 너비(Slide Width, 기본 1000px), 테두리(Draw image outline), 포맷(PNG/JPG)은 모두 `Settings`를 따릅니다. `Send to me`, `Export Images`와 같은 너비를 씁니다. Teams, 메일, 문서에 바로 붙여넣을 수 있습니다.
-- **개발자 탭 기본 설정 (`PL Tools Settings`)**: 이메일 도메인, SMTP 서버와 포트를 사용자별로 저장합니다(글꼴과 스탬프 문구는 PL Tools 탭 메뉴에서 정합니다). `Send to me`는 본인(발신자)에게만 보냅니다. 그룹 헤더 레이블에 현재 설치된 버전(예: `Current Version 1.7.0`)이 동적으로 표시됩니다.
+- **개발자 탭 기본 설정 (`PL Tools Settings`)**: 이메일 도메인, SMTP 서버와 포트를 사용자별로 저장합니다(글꼴과 스탬프 문구는 PL Tools 탭 메뉴에서 정합니다). `Send to me`는 본인(발신자)에게만 보냅니다. 그룹 헤더 레이블에 현재 설치된 버전(예: `Current Version 1.7.1`)이 동적으로 표시됩니다.
 - **다국어(영문/폴란드/한국어) 유니코드 지원 (`PL_MsgBox`)**: Win32 `MessageBoxW` 유니코드 엔진을 전역 탑재하여, 영문 및 폴란드어 Windows/Office 환경에서도 한글 제목, 본문, 알림 메시지가 글자 깨짐(Mojibake) 없이 선명하게 표시됩니다. 이메일 발송 전 확인창(`Confirm Send via Notes`)에서도 긴 본문과 줄바꿈을 안전하게 미리 볼 수 있습니다.
 - **한글 첨부파일명 지원**: `Send to me`와 `Send via Notes`에서 PowerPoint 원본을 첨부하면 UTF-8 MIME 파일명과 호환용 MIME encoded-word를 함께 기록하여 한글 이름이 공란이나 깨진 문자열로 표시되지 않게 합니다.
 - **`Check for Updates`**: 개발자 탭(또는 PL Tools 탭 오른쪽 끝의 `Check Updates`)에서 현재 버전과 [공개 PL Tools 정식 릴리즈](https://github.com/KwangBeomPark/03_vba_PPT_Addin/releases)를 비교합니다. 새 버전이 있으면 사용자 확인 후 `%LOCALAPPDATA%\PLToolsPPTAddin\Updates\v버전`에 `.ppam`을 다운로드하고, GitHub 릴리즈의 파일 크기와 SHA-256 digest를 모두 검증합니다. 실행 중인 애드인은 자동 교체하거나 실행하지 않습니다.
@@ -141,10 +141,10 @@ SMTP 서버, SMTP 포트, 발신자 도메인 같은 환경 설정은 노트가 
   - **`Manual`**: `Add Badge`, `Renumber Badges`, `Notes Box`, `Highlight Box`, `Badge Settings`
   - **`Format`**: `Apply Font` `⌄`, `Add Title` `⌄`, `Page Numbers` `⌄` (단추는 자주 쓰는 일을 바로 하고, `⌄`에 나머지와 설정)
   - **`Send`**: `Send to me`, `Settings`, `Slides`, `Copy Slide`, `Export Images`, `Send via Notes`
-  - **`Update (v1.7.0)`**: `Check Updates`. 그룹 이름에 설치된 버전이 보입니다.
+  - **`Update (v1.7.1)`**: `Check Updates`. 그룹 이름에 설치된 버전이 보입니다.
 - **홈 탭**: 새 버전이 있을 때만 오른쪽 끝에 빨간 `New vX.Y.Z` 버튼이 나타납니다. (1.6.1까지는 모든 도구가 홈 탭에 있었습니다.)
 - **개발자 탭**:
-  - **`PL Tools Settings (Current Version 1.7.0)`**: 그룹 헤더에서 현재 버전을 즉시 확인하며, 메일 도메인과 SMTP 서버 정보를 관리합니다.
+  - **`PL Tools Settings (Current Version 1.7.1)`**: 그룹 헤더에서 현재 버전을 즉시 확인하며, 메일 도메인과 SMTP 서버 정보를 관리합니다.
   - **`PL Tools Update`**: `Check for Updates`로 최신 릴리즈를 확인하고, `Daily Update Check`로 자동 확인을 켜고 끕니다.
 
 ### 키보드 단축 키(KeyTip)
@@ -232,7 +232,7 @@ powershell -ExecutionPolicy Bypass -File scripts\Build-Addin.ps1
 5. PowerPoint에서 매크로 실행을 허용합니다.
 6. VBA 편집기에서 `Debug > Compile VBAProject`를 실행합니다.
 7. 저장소 루트에서 `powershell -ExecutionPolicy Bypass -File scripts\Test-StaticChecks.ps1`를 실행해 정적 소스 검사를 수행합니다.
-8. 서명 전 `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_7_0.pptm`을 실행해 한글 첨부파일명 MIME 헤더를 확인하고, `python scripts\test_update_button_live.py`로 업데이트 버튼(PL Tools 탭과 홈 탭의 빨간 아이콘과 `New vX.Y.Z`, 최신이면 홈 탭에서 사라짐, 슬라이드 클릭으로 반영, 네트워크 필요)을 확인합니다. 1.7.0에 디지털 서명을 적용하고 직접 설치한 뒤 `python scripts\test_page_numbers_live.py`를 실행합니다. `python scripts\run_full_addin_live_test.py`는 샘플 자료로 메일을 뺀 기능을 한 번에 확인하는 시험이며, 저장소에 없는 `release\샘플.pptx`를 직접 준비해야 합니다.
+8. 서명 전 `python scripts\test_unicode_attachment_live.py --source-pptm release\PLToolsPPTAddin_v1_7_1.pptm`을 실행해 한글 첨부파일명 MIME 헤더를 확인하고, `python scripts\test_update_button_live.py`로 업데이트 버튼(PL Tools 탭과 홈 탭의 빨간 아이콘과 `New vX.Y.Z`, 최신이면 홈 탭에서 사라짐, 슬라이드 클릭으로 반영, 네트워크 필요)을 확인합니다. 1.7.1에 디지털 서명을 적용하고 직접 설치한 뒤 `python scripts\test_page_numbers_live.py`를 실행합니다. `python scripts\run_full_addin_live_test.py`는 샘플 자료로 메일을 뺀 기능을 한 번에 확인하는 시험이며, 저장소에 없는 `release\샘플.pptx`를 직접 준비해야 합니다.
 
 ### Excel VBA를 이용한 내부 배포
 

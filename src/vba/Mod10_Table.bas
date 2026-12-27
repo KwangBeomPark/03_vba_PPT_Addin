@@ -7,11 +7,16 @@ Option Explicit
 ' One click gives the selected table the report look: a line above and below
 ' the header rows and one under the last row, header text bold, no other lines
 ' and no cell fills. Line color and weight come from Table Settings.
-' Kept: text, its size, color and alignment, column widths, merged cells.
+' Kept: text, its fonts, italics, size, color and alignment, column widths,
+' merged cells.
 '
 ' PowerPoint's own table style "No Style, No Grid" is applied without keeping
 ' the old formatting: that clears style lines, hand-made lines and fills at once
 ' (hiding single borders one by one does not hide those of a table style).
+' It also resets the font names and italics of all text, with SaveFormatting True
+' as well as False (measured in the saved file; size, bold, underline, color and
+' spacing stay), so those are noted before and put back after (since 1.7.1).
+' Rows that grew meanwhile (a wider font) shrink back by themselves.
 
 Private Const cTITLE As String = "Table Lines"
 Private Const cSTYLE_NO_GRID As String = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"
@@ -152,8 +157,11 @@ Private Sub FormatOneTable(ByVal shp As Shape, ByVal headerRows As Long, ByVal l
     ' The text that can be read now: what has to stay so.
     Dim readable() As Collection
     ReDim readable(1 To lastRow, 1 To lastCol)
+    Dim fonts() As Collection
+    ReDim fonts(1 To lastRow, 1 To lastCol)
     For r = 1 To lastRow
         For c = 1 To lastCol
+            Set fonts(r, c) = FontParts(tbl.Cell(r, c).Shape.TextFrame.TextRange)
             Set readable(r, c) = ReadableParts(tbl.Cell(r, c).Shape, ColorBehind(tbl.Cell(r, c).Shape, shp, behind))
         Next c
     Next r
@@ -162,7 +170,13 @@ Private Sub FormatOneTable(ByVal shp As Shape, ByVal headerRows As Long, ByVal l
 
     For r = 1 To lastRow
         For c = 1 To lastCol
+            Call RestoreFonts(tbl.Cell(r, c).Shape.TextFrame.TextRange, fonts(r, c))
             If r <= headerRows Then tbl.Cell(r, c).Shape.TextFrame.TextRange.Font.Bold = msoTrue
+        Next c
+    Next r
+    ' Only now: until all fonts are back, rows can be taller and text elsewhere.
+    For r = 1 To lastRow
+        For c = 1 To lastCol
             ' White header text on a dark fill would vanish with the fill.
             Call KeepTextReadable(tbl.Cell(r, c).Shape.TextFrame.TextRange, readable(r, c), ColorBehind(tbl.Cell(r, c).Shape, shp, behind))
         Next c
@@ -182,6 +196,36 @@ Private Sub SetCellLine(ByVal tblCell As Cell, ByVal side As PpBorderType, ByVal
         .DashStyle = msoLineSolid
         .Transparency = 0
     End With
+End Sub
+
+' The fonts of a cell's text, run by run: Array(start, length, Latin, East Asian,
+' complex script, italic). An empty cell has no runs; it keeps its font by itself.
+Private Function FontParts(ByVal tr As TextRange) As Collection
+    Dim parts As Collection
+    Set parts = New Collection
+    Set FontParts = parts
+    Dim runPart As TextRange
+    For Each runPart In tr.Runs
+        With runPart.Font
+            parts.Add Array(runPart.Start, runPart.Length, .Name, .NameFarEast, .NameComplexScript, .Italic)
+        End With
+    Next runPart
+End Function
+
+' By position, like KeepTextReadable. Only what changed is written: text in the
+' theme's body font stays tied to the theme. A Latin theme font reads as its plain
+' name, so two cases look the same but change their tie to the theme: the heading
+' font comes back by name, and the body font chosen by name follows the theme.
+Private Sub RestoreFonts(ByVal tr As TextRange, ByVal parts As Collection)
+    Dim part As Variant
+    For Each part In parts
+        With tr.Characters(part(0), part(1)).Font
+            If .Name <> part(2) Then .Name = part(2)
+            If .NameFarEast <> part(3) Then .NameFarEast = part(3)
+            If .NameComplexScript <> part(4) Then .NameComplexScript = part(4)
+            If .Italic <> part(5) Then .Italic = part(5)
+        End With
+    Next part
 End Sub
 
 ' The runs of a cell that stand out from what is behind them: Array(start, length).

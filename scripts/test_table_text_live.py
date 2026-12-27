@@ -2,8 +2,8 @@
 Live check of Table Lines, Merge Text and Split Text (1.7.0) in real PowerPoint:
 
 1. Table Lines pressed on the real ribbon: a line above and below the header and
-   one at the bottom, bold header, no other line and no fill; text color, size
-   and alignment and the column widths stay.
+   one at the bottom, bold header, no other line and no fill; fonts, italics,
+   text color, size and alignment, row heights and column widths stay.
 2. Hand-made fills and lines, white header text on a dark fill, header rows
    (merged cells, selected cells), Table Settings, several tables, one Undo.
 3. Merge Text pressed on the ribbon: order, formats, bullets, links, the format
@@ -96,6 +96,7 @@ def run_test(ppam, picture):
         write_settings(run, DEFAULTS)
         pres = ppt.Presentations.Add(True)
         check_table_look(ppt, pres, run, picture)
+        check_table_fonts(ppt, pres, run)
         check_table_cases(ppt, pres, run, dialogs)
         check_merge(ppt, pres, run, dialogs)
         check_split(ppt, pres, run, dialogs, picture)
@@ -223,6 +224,85 @@ def check_table_look(ppt, pres, run, picture):
     record("White header text on a dark fill becomes readable", cell_text(navy, 1, 1).Font.Color.RGB == 0, hex(cell_text(navy, 1, 1).Font.Color.RGB))
     if picture:
         sld.Export(os.path.abspath(picture), "PNG", 1600, 900)
+
+
+def fonts(shp):
+    """Every character's fonts and italics, cell by cell; an empty cell by its own font."""
+    t, found = shp.Table, {}
+    for r in range(1, t.Rows.Count + 1):
+        for c in range(1, t.Columns.Count + 1):
+            tr = cell_text(shp, r, c)
+            parts = [tr.Characters(i, 1).Font for i in range(1, tr.Length + 1)] or [tr.Font]
+            found[r, c] = [(f.Name, f.NameAscii, f.NameFarEast, f.NameComplexScript, bool(f.Italic)) for f in parts]
+    return found
+
+
+def check_table_fonts(ppt, pres, run):
+    """ApplyStyle resets font names and italics (the defect of 1.7.0)."""
+    print("\n[1b] Table Lines keeps the fonts")
+    sld = new_slide(ppt, pres)
+    shp = add_table(sld, 20, 20)
+    for c in range(1, 5):
+        cell_text(shp, 1, c).Font.Name = "Georgia"
+        cell_text(shp, 1, c).Font.NameFarEast = "Batang"
+    mixed = cell_text(shp, 2, 1)
+    mixed.Text = "\uac00\ub098\ub2e4\ub77c ab cd"
+    mixed.Characters(3, 2).Font.NameFarEast = "Batang"
+    mixed.Characters(6, 2).Font.Name = "Courier New"
+    mixed.Characters(6, 2).Font.Italic = -1
+    mixed.Characters(9, 2).Font.NameComplexScript = "Tahoma"
+    # As Apply Font writes them: one name for Korean, another for Latin letters.
+    applied = cell_text(shp, 2, 3)
+    applied.Text = "\uac00\ub098 ab 12"
+    applied.Font.Name = applied.Font.NameFarEast = "Batang"
+    applied.Font.NameAscii = applied.Font.NameOther = "Courier New"
+    lines_text = cell_text(shp, 2, 2)
+    lines_text.Text = "a\r\rb\x0bc"
+    lines_text.Font.Name = "Times New Roman"
+    lines_text.Font.Italic = -1
+    cell_text(shp, 3, 1).Text = ""
+    cell_text(shp, 3, 1).Font.Name = "Georgia"
+    cell_text(shp, 3, 1).Font.Italic = -1
+    # Fits its line in Arial Narrow, not in the wider theme font.
+    narrow = cell_text(shp, 4, 2)
+    narrow.Font.Name = "Arial Narrow"
+    narrow.Text = "i"
+    height = shp.Table.Rows(4).Height
+    while shp.Table.Rows(4).Height == height and narrow.Length < 60:
+        narrow.InsertAfter("m")
+    narrow.Characters(narrow.Length, 1).Delete()
+    shp.Table.Rows(4).Height = height
+    one_line = (narrow.Lines().Count, shp.Table.Rows(4).Height == height)
+    # Merged in another row: its two paragraphs make that row taller.
+    shp.Table.Cell(3, 3).Merge(shp.Table.Cell(3, 4))
+    cell_text(shp, 3, 3).Font.Name = "Verdana"
+    # The sample is only good if the row really grows while the font is gone.
+    bare = shp.Duplicate()(1)
+    bare.Table.ApplyStyle("{2D5ABB26-0587-4C30-8999-92F81FD0307C}", False)
+    grown = bare.Table.Rows(4).Height > height + 1
+    bare.Delete()
+    heights = lambda: [round(shp.Table.Rows(r).Height, 1) for r in range(1, 5)]  # noqa: E731
+    before = (fonts(shp), heights())
+    shp.Select()
+    run("FormatTableLines")
+    undo(ppt)
+    shp = sld.Shapes(1)
+    record("One Undo brings the fonts back as well", (fonts(shp), heights()) == before and len(filled(shp)) == 16, (heights(), len(filled(shp))))
+    shp.Select()
+    run("FormatTableLines")
+    after = fonts(shp)
+    record("Latin, East Asian and complex script fonts and italics stay, character by character", after == before[0],
+           {k: (sorted(set(before[0][k])), sorted(set(after[k]))) for k in after if after[k] != before[0][k]} or "all the same")
+    record("Rows stay as tall as they were", one_line == (1, True) and grown and heights() == before[1], (one_line, grown, before[1], heights()))
+    record("  and the look is the same as ever", lines(shp)[0] == [0, 1, 4] and not filled(shp) and bold_rows(shp) == [1], look(shp))
+    minor = pres.SlideMaster.Theme.ThemeFontScheme.MinorFont(1)
+    theme_font = minor.Name
+    minor.Name = other_font = "Tahoma" if theme_font == "Verdana" else "Verdana"
+    linked = (cell_text(shp, 4, 3).Font.Name, cell_text(shp, 1, 1).Font.Name)
+    minor.Name = theme_font
+    record("Text in the theme's font still follows the theme", linked == (other_font, "Georgia"), linked)
+    run("FormatTableLines")
+    record("Pressing it again keeps them too", (fonts(shp), heights()) == before, heights())
 
 
 def check_table_cases(ppt, pres, run, dialogs):

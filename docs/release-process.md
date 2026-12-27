@@ -53,7 +53,7 @@ PowerPoint cannot open a `.ppam` for editing (`Presentations.Open` refuses add-i
 $finalPpam = '<final PPAM path verified in PowerPoint>'
 $verifiedHash = (Get-FileHash -LiteralPath $finalPpam -Algorithm SHA256).Hash
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Package-SignedAddin.ps1 `
-  -PackageOnly -Version v1_7_0 -SignedPpamPath $finalPpam -OfficeVerifiedSha256 $verifiedHash
+  -PackageOnly -Version v1_7_1 -SignedPpamPath $finalPpam -OfficeVerifiedSha256 $verifiedHash
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed; existing official files must be preserved.' }
 ```
 
@@ -67,7 +67,7 @@ Publication is a separate user action. Run this only after the final Office veri
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$version = '1.7.0'
+$version = '1.7.1'
 $tag = 'v' + $version
 $repo = 'KwangBeomPark/03_vba_PPT_Addin'
 $installer = 'App03_PLToolsPPTAddin_Setup_v' + $version.Replace('.', '_') + '.exe'
